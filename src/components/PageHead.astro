@@ -1,41 +1,14 @@
 ---
 interface Props {
   title: string;
-  compact?: boolean;
 }
 ---
-<section class:list={{ compact: Astro.props.compact }}>
-  <h1 class="title">{Astro.props.title}</h1>
-  <p class="lede"><slot /></p>
-</section>
+<h1 class="title">{Astro.props.title}</h1>
+<p class="lede"><slot /></p>
 
 <style>
-  section {
-    display: grid;
-    grid-template-columns: 475fr 645fr;
-    align-items: start;
-    padding-top: 204px;
-  }
-  h1 {
-    text-wrap: balance;
-  }
   p {
-    max-width: 580px;
-    padding-top: 46px;
-  }
-  @media (max-width: 860px) {
-    section {
-      grid-template-columns: minmax(0, 1fr);
-      padding-top: 64px;
-    }
-    p {
-      padding-top: 28px;
-    }
-  }
-  .compact {
-    padding-top: 48px;
-  }
-  .compact p {
-    padding-top: 8px;
+    max-width: 30em;
+    margin-top: 24px;
   }
 </style>

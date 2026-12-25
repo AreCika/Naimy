@@ -39,7 +39,7 @@ const first = screens[0];
       </div>
       <div class="screens" role="group" aria-label="Choose a screen">
         {screens.map(({ name, text, wire, final }) => (
-          <button type="button" aria-pressed={String(name === first.name)} data-text={text} data-wire={wire.src} data-final={final.src}>{name}</button>
+          <button type="button" class="pill" aria-pressed={String(name === first.name)} data-text={text} data-wire={wire.src} data-final={final.src}>{name}</button>
         ))}
       </div>
       <Note title="Direct manipulation, feedback">The picture follows your finger or cursor. It's a real slider, so the arrow keys work too.</Note>
@@ -49,14 +49,14 @@ const first = screens[0];
 
 <Section title="Five steps">
   <p class="big">It takes five steps to get from the first barcode to payment.</p>
-  <div class="flow" tabindex="0" role="group" aria-label="Five app screens, scrolls sideways on small screens">
+  <div class="flow sheet photo" tabindex="0" role="group" aria-label="Five app screens, scrolls sideways on small screens">
     <Image src={flow} alt="Five app screens in order: Start, Scan, Check, Review and Pay" />
   </div>
 </Section>
 
 <Section title="Style guide">
   <p class="big">All 17 screens use one font, one family of greens and one icon set.</p>
-  <Image class="guide" src={style} alt="Style guide with buttons, Poppins type, colour palette, inputs and icons" />
+  <Image class="guide sheet photo" src={style} alt="Style guide with buttons, Poppins type, colour palette, inputs and icons" />
 </Section>
 
 <script>
@@ -99,9 +99,10 @@ const first = screens[0];
   .phone {
     position: relative;
     aspect-ratio: 640 / 1385;
-    border: 1.5px solid var(--color-ink);
+    margin: 10px;
     border-radius: 26px;
     overflow: hidden;
+    box-shadow: 0 0 0 7px #8f8b88, 0 0 0 8px #fff8, 0 0 0 10px #6d6966, 0 20px 34px -10px #0008;
   }
   .phone img {
     position: absolute;
@@ -162,11 +163,13 @@ const first = screens[0];
   }
   .phone:has(:focus-visible) {
     outline: 3px solid var(--color-blue);
-    outline-offset: 4px;
+    outline-offset: 12px;
   }
   h3 {
-    font-weight: 500;
-    font-size: 17px;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
   }
   .text {
     max-width: 420px;
@@ -180,16 +183,15 @@ const first = screens[0];
     margin-top: 28px;
   }
   button {
-    height: 44px;
-    padding: 0 18px;
-    border: 1.5px solid var(--color-ink);
-    font-weight: 500;
-    transition: background 0.25s, color 0.25s;
+    padding-inline: 22px;
   }
-  button:hover,
+  button:hover {
+    color: #000;
+  }
   button[aria-pressed="true"] {
     background: var(--color-ink);
-    color: #fff;
+    color: #ffe6ae;
+    text-shadow: 0 0 7px #ffcf70;
   }
   .flow {
     overflow-x: auto;

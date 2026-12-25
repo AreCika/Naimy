@@ -272,6 +272,44 @@ test.describe('case studies', () => {
     });
   }
 
+  for (const width of [320, 390, 861, 1024, 1440]) {
+    test(`the next magazine page shows at the edge at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/work/urban/');
+      const strip = page.locator('.strip');
+      await strip.scrollIntoViewIfNeeded();
+      // How much of the page that runs past the edge can be seen.
+      const showing = () =>
+        strip.evaluate((el) => {
+          const edge = el.getBoundingClientRect().right;
+          const next = [...el.children].map((p) => p.getBoundingClientRect()).find(({ right }) => right > edge + 1)!;
+          return edge - next.left;
+        });
+      await expect.poll(showing).toBeGreaterThan(12);
+    });
+  }
+
+  for (const width of [320, 861, 1440]) {
+    for (const path of pages.filter((path) => path.startsWith('/work/'))) {
+      test(`the title and cover of ${path} do not overlap at ${width}px`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+        // The letters, which can be wider than the heading's own box.
+        const title = await page.locator('h1').evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect().toJSON();
+        });
+        const cover = (await page.locator('.case .sheet').boundingBox())!;
+        expect(title.left).toBeGreaterThanOrEqual(0);
+        expect(title.right).toBeLessThanOrEqual(width);
+        expect(title.right <= cover.x || title.bottom <= cover.y).toBe(true);
+      });
+    }
+  }
+
   test('the next project links go through all four pages and back', async ({ page }) => {
     await page.goto('/work/buybye/');
     for (const slug of ['urban', 'firebender', 'laptop-box', 'buybye']) {
@@ -619,10 +657,10 @@ for (const width of [390, 861, 1440]) {
   });
 }
 
-test('only the pages with the old layout name its source', async ({ page }) => {
+test('every page has the same footer, with no credit line', async ({ page }) => {
   for (const path of [...pages, '/no-such-page']) {
     await page.goto(path);
-    await expect(page.locator('footer').getByText('Feyza Okumus'), path).toHaveCount(path === '/' ? 0 : 1);
+    await expect(page.locator('footer').getByText('Feyza Okumus'), path).toHaveCount(0);
     await expect(page.locator('footer .links > *'), path).toHaveText(['Playground', 'Email', 'Resume', /Motion/]);
   }
 });
@@ -1498,6 +1536,42 @@ test.describe('results, places and skills', () => {
     });
   }
 
+  for (const width of [390, 1440]) {
+    test(`a place with a photo shows it ${width === 390 ? 'above' : 'beside'} the text at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const card = page.locator('#melaka');
+      // No place has a photo yet, so this adds one the way Places.astro does.
+      await card.evaluate((el: HTMLDialogElement, src) => {
+        const paper = el.querySelector('.paper')!;
+        const photo = paper.querySelector('img')!.cloneNode() as HTMLImageElement;
+        photo.className = 'photo';
+        photo.loading = 'eager';
+        photo.src = src;
+        paper.classList.add('photo');
+        paper.querySelector('.tack')!.after(photo);
+        el.showModal();
+      }, await page.locator('.prints article img').last().getAttribute('src'));
+      const photo = card.locator('img.photo');
+      await expect.poll(() => photo.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+      await card.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+      await expect(photo).toHaveCSS('padding', '0px');
+      const [paper, picture, text] = await Promise.all(['.paper', 'img.photo', '.paper > div'].map(async (s) => (await card.locator(s).boundingBox())!));
+      expect(picture.x).toBeGreaterThan(paper.x);
+      expect(picture.y + picture.height).toBeLessThan(paper.y + paper.height);
+      if (width === 390) {
+        expect(picture.width / picture.height).toBeCloseTo(16 / 9, 1);
+        expect(text.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+      } else {
+        expect(picture.width / picture.height).toBeCloseTo(4 / 5, 1);
+        expect(text.x).toBeGreaterThanOrEqual(picture.x + picture.width);
+      }
+      expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await card.getByRole('button', { name: 'Close' }).click();
+      await expect(card).toBeHidden();
+    });
+  }
+
   test('a tall card can be scrolled on a short screen', async ({ page }) => {
     await page.setViewportSize({ width: 640, height: 320 });
     await page.goto('/');
@@ -1810,10 +1884,14 @@ test.describe('accessibility', () => {
   }
 });
 
-test('an unknown address shows the 404 page with a link home', async ({ page }) => {
+test('an unknown address shows the 404 page with a black button home', async ({ page }) => {
   expect((await page.goto('/no-such-page'))!.status()).toBe(404);
   await expect(page.locator('h1')).toHaveAccessibleName('Page not found');
-  await page.getByRole('link', { name: 'Go to the home page' }).click();
+  const button = page.getByRole('link', { name: 'Go to the home page' });
+  await expect(button).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+  await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await button.click();
   await expect(page).toHaveURL('/');
 });
 

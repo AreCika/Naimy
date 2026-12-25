@@ -35,7 +35,7 @@ const glyphs = [
 </div>
 <div class="under">
   <span id="stage-help">Drag, or use Tab and the arrow keys.</span>
-  <button type="button" class="text-link" id="reset">Put them back</button>
+  <button type="button" class="plain" id="reset">Put them back</button>
   <slot />
 </div>
 
@@ -131,8 +131,7 @@ const glyphs = [
     --scale: 1;
     position: relative;
     height: 460px;
-    margin-top: 80px;
-    border-block: 1.5px solid var(--color-rule);
+    margin-top: 32px;
   }
   .glyph {
     --size: calc(var(--height) * var(--scale));
@@ -169,13 +168,10 @@ const glyphs = [
     gap: 20px;
     margin-top: 14px;
   }
-  span {
-  }
   @media (max-width: 860px) {
     .stage {
       --scale: 0.46;
       height: 300px;
-      margin-top: 48px;
     }
   }
 </style>

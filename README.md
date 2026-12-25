@@ -20,14 +20,11 @@ Before the first test run, install the test browsers with `npx playwright instal
 1. Run `npm run live`. It rebuilds `dist/` each time you save a file.
 2. In VS Code, install the Live Server extension and click **Go Live**. The project settings already point it at `dist/`.
 
-## Credit
-
-The layout is based on ["Portfolio Website Sample" by Feyza Okumus](https://www.figma.com/community/file/829474905036527548), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and adapted.
-
 ## Saved designs
 
 | Tag | Design |
 | --- | --- |
-| `design-1` | First design, black and white |
+| `design-1` | First design, black and white. Its layout is based on ["Portfolio Website Sample" by Feyza Okumus](https://www.figma.com/community/file/829474905036527548), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and adapted. |
+| `design-2` | Metal design with the lift, the one on the site now |
 
 To look at a saved design, run `git checkout design-1`, then `npm install` and `npm run dev`. `git checkout main` brings you back. The branch `design-1-saved` holds the same design, and nobody works on it.

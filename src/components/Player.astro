@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import Slide from './Slide.astro';
 import body from '../assets/metal/player.webp';
@@ -10,7 +11,7 @@ const { projects } = Astro.props;
 const first = projects[0];
 ---
 <div class="player" role="group" aria-label="Project player">
-  <img src={body.src} width={body.width} height={body.height} alt="Silver music player with chrome earphones" loading="lazy" />
+  <Image src={body} alt="Silver music player with chrome earphones" widths={[760, 1140]} sizes="(max-width: 860px) 480px, 46vw" fetchpriority="high" />
   <div class="screen">
     <div>
       {projects.map(({ id, data: { title, tag, pictures, screenAlt } }, i) => (

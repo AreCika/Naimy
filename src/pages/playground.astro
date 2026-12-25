@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import Magnet from '../components/Magnet.astro';
 import Note from '../components/Note.astro';
 import PageHead from '../components/PageHead.astro';
 import Stage from '../components/Stage.astro';
@@ -8,6 +9,7 @@ import { extras } from '../floors';
 import alphabet from '../assets/pg-font-l.webp';
 
 const summary = 'Chrome letters I made, plus menus, vouchers and banners. Pick up a character and throw it.';
+const magnets = ['star', 'heart', 'flower', 'moon'] as const;
 const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   'aria-haspopup': 'dialog' as const,
   'data-title': title,
@@ -17,20 +19,23 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
 });
 ---
 <Base title="Playground" description={summary}>
-  <PageHead title="Playground">{summary}</PageHead>
+  <div class="intro"><PageHead title="Playground">{summary}</PageHead></div>
   <Stage>
-    <button type="button" class="text-link" {...opens('Chrome lettering', alphabet)}>See the full alphabet</button>
+    <button type="button" class="plain" {...opens('Chrome lettering', alphabet)}>See the full alphabet</button>
   </Stage>
   <Note title="Affordance, error recovery">The cursor turns into a hand over each character. "Put them back" undoes everything.</Note>
   <div class="tiles">
-    {extras.map(({ name, tile, cover, full }) => (
+    {extras.map(({ name, tile, cover, full }, i) => (
       <button type="button" class="tile" {...opens(name, full)}>
-        <Image
-          src={cover}
-          alt={`Preview of ${name}`}
-          widths={[400, 700, 1100]}
-          sizes="(max-width: 860px) calc(100vw - 48px), 544px"
-        />
+        <span class="sheet photo">
+          <Magnet shape={magnets[i]} />
+          <Image
+            src={cover}
+            alt={`Preview of ${name}`}
+            widths={[400, 700, 1100]}
+            sizes="(max-width: 860px) calc(100vw - 56px), 46vw"
+          />
+        </span>
         <span class="name">{name}</span>
         <span class="text">{tile}</span>
       </button>
@@ -69,29 +74,42 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
 </script>
 
 <style>
+  .intro {
+    padding-top: clamp(48px, 5vw, 80px);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
   .tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 72px 32px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 72px clamp(24px, 4vw, 70px);
     margin-top: 88px;
   }
   .tile {
     text-align: left;
+  }
+  .tile .sheet {
+    --tilt: -0.8deg;
+  }
+  .tile:nth-child(3n + 2) .sheet {
+    --tilt: 0.7deg;
   }
   .tile img {
     width: 100%;
     aspect-ratio: 642 / 364;
     object-fit: cover;
   }
-  .tile span {
+  .tile > span {
     display: block;
   }
   .name {
-    margin-top: 18px;
-    font-weight: 500;
+    margin-top: 20px;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
   }
   .text {
-    font-size: 15px;
+    margin-top: 2px;
   }
   dialog {
     width: min(1100px, 100vw - 32px);

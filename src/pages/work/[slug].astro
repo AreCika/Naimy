@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import Cover from '../../components/Cover.astro';
+import Magnet from '../../components/Magnet.astro';
 import Note from '../../components/Note.astro';
 import PageHead from '../../components/PageHead.astro';
 import BuyBye from '../../components/work/BuyBye.astro';
@@ -19,58 +20,73 @@ export function getStaticPaths() {
 const { project, next } = Astro.props;
 const { title, summary, intro } = project.data;
 const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop-box': LaptopBox }[project.id]!;
+const magnet = ({ buybye: 'star', urban: 'flower', firebender: 'heart', 'laptop-box': 'moon' } as const)[project.id]!;
 ---
 <Base title={title} description={summary}>
-  <a class="back" href={`/#${project.id}`}><span aria-hidden="true">←</span> All work</a>
-  <PageHead title={title} compact>{intro}</PageHead>
-  <Cover project={project} class="cover" sizes="(max-width: 860px) calc(100vw - 48px), 1120px" loading="eager" />
+  <div class="case">
+    <div>
+      <a class="back plain" href={`/#${project.id}`}>All work</a>
+      <PageHead title={title}>{intro}</PageHead>
+    </div>
+    <div class="sheet photo">
+      <Magnet shape={magnet} />
+      <Cover project={project} sizes="(max-width: 860px) calc(100vw - 56px), 58vw" />
+    </div>
+  </div>
   <Note title="User control and freedom">"All work" and the browser's back button both take you back to the same place.</Note>
   <Sections />
   <a class="next" href={`/work/${next.id}/`}>
+    <span class="hint">Next project</span>
     <span class="name">{next.data.title}</span>
     <span class="peek" aria-hidden="true"><Image src={next.data.cover} alt={next.data.coverAlt} widths={[150, 300]} sizes="150px" /></span>
-    <span class="hint">Next project</span>
-    <span aria-hidden="true">→</span>
+    <span class="dome" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.5 4v16L19 12z" /></svg></span>
   </a>
 </Base>
 
 <style>
+  .case {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 70px);
+    padding-top: clamp(48px, 5vw, 80px);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
   .back {
-    display: inline-block;
-    margin-top: 72px;
-    padding: 12px 0;
-    font-weight: 500;
+    margin-bottom: 20px;
   }
-  .back:hover {
-    text-decoration: underline 1.5px;
-    text-underline-offset: 4px;
-  }
-  .cover {
-    margin-top: 64px;
+  .case .sheet {
+    --tilt: 0.8deg;
+    text-shadow: none;
   }
   .next {
-    display: flex;
-    align-items: baseline;
-    gap: 24px;
-    margin-top: 120px;
-    padding: 40px 0;
-    border-block: 1.5px solid var(--color-rule);
-    font: 500 44px/1.05 var(--font-sans);
-    letter-spacing: -0.03em;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 28px;
+    margin-top: clamp(64px, 7vw, 110px);
+    padding: 28px 0;
+    border-block: 1px solid #0005;
+    text-transform: uppercase;
+  }
+  .hint {
+    grid-column: 1;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.015em;
   }
   .name {
-    margin-right: auto;
+    grid-column: 1;
+    font-size: clamp(1.7rem, 3.9vw, 3.6rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
-  .next:hover .name {
-    text-decoration: underline 2px;
-    text-underline-offset: 8px;
-  }
   .peek {
-    flex: none;
-    align-self: center;
+    grid-column: 2;
+    grid-row: 1 / 3;
     width: 150px;
-    margin-block: -10px;
     clip-path: inset(0 100% 0 0);
     transition: clip-path 0.55s var(--ease-soft);
   }
@@ -78,25 +94,33 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
     clip-path: inset(0);
   }
   .peek img {
-    height: 64px;
+    height: 84px;
     object-fit: cover;
   }
-  .hint {
-    font: 400 16px var(--font-sans);
-    letter-spacing: 0;
-    white-space: nowrap;
+  .dome {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    width: 64px;
+    height: 64px;
+  }
+  .next:hover .dome {
+    box-shadow: 0 0 0 2px #ffeec9, 0 0 14px 3px var(--color-glow);
+  }
+  .dome svg {
+    width: 26px;
+    fill: #f3efe6;
   }
   @media (max-width: 860px) {
-    .cover {
-      margin-top: 36px;
+    .case {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 48px;
+      padding-top: 24px;
+    }
+    .back {
+      margin-bottom: 8px;
     }
     .peek {
       display: none;
-    }
-    .next {
-      gap: 12px;
-      margin-top: 72px;
-      font-size: 30px;
     }
   }
 </style>

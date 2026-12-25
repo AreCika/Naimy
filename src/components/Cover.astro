@@ -6,19 +6,17 @@ import firebender from '../assets/fb-title.mp4';
 
 interface Props {
   project: CollectionEntry<'projects'>;
-  class?: string;
   sizes: string;
-  loading: 'eager' | 'lazy';
 }
-const { project, sizes, loading, class: className, ...rest } = Astro.props;
+const { project, sizes } = Astro.props;
 const { cover, coverAlt } = project.data;
 // These two move slightly slower than the page. The others have lettering that would be cropped.
 const slow = ['buybye', 'laptop-box'].includes(project.id) || undefined;
 ---
-<div class:list={['frame', className]} data-slow={slow} {...rest}>
+<div class="frame" data-slow={slow}>
   {project.id === 'firebender' ? (
-    <Video src={firebender} poster={cover.src} width={cover.width} height={cover.height} aria-label={coverAlt} loading={loading} />
+    <Video src={firebender} poster={cover.src} width={cover.width} height={cover.height} aria-label={coverAlt} loading="eager" />
   ) : (
-    <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading={loading} />
+    <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading="eager" />
   )}
 </div>

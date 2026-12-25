@@ -42,7 +42,7 @@ function loop(trigger: Element, animation: AnimationPlaybackControls) {
 function splitLetters(title: HTMLElement) {
   const size = parseFloat(getComputedStyle(title).fontSize);
   const range = document.createRange();
-  const label = title.innerText.replace(/\s+/g, ' ');
+  const label = title.textContent!;
   const line = document.createElement('span');
   line.ariaHidden = 'true';
   for (const node of title.childNodes) {
@@ -95,12 +95,6 @@ function entrances() {
   const ledes = all('.lede');
   if (ledes.length) finishable(animate(ledes, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9, delay: 0.45 }));
 
-  const wipe = { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'] };
-  const wiping = { duration: 1.1, ease: [0.7, 0, 0.15, 1] as const };
-  for (const picture of all('.tile img, [data-part] > div > :is(img, .flow), .two img')) {
-    onView(picture, picture, wipe, { ...wiping, delay: 0.1 });
-  }
-
   for (const paragraph of all('.big')) {
     onView(paragraph, splitWords(paragraph), { opacity: [0.28, 1] }, { duration: 0.5, delay: stagger(0.06, { startDelay: 0.15 }) });
   }
@@ -112,7 +106,7 @@ function entrances() {
     );
   }
   // Paper drops and magnets snap on, once for each section.
-  for (const section of all('.prints, .lift, .results, .map, #about')) {
+  for (const section of all('.prints, .lift, .results, .map, #about, .case, .tiles, [data-part]')) {
     const show = () => section.classList.remove('wait');
     section.classList.add('wait');
     stops.push(show, inView(section, show, { amount: 0.22, margin: '100000px 0px 0px 0px' }));

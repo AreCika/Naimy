@@ -11,37 +11,39 @@ interface Props {
 <style>
   section {
     display: grid;
-    grid-template-columns: 187px minmax(0, 1fr);
-    margin-top: 96px;
-    padding-top: 36px;
-    border-top: 1.5px solid var(--color-rule);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+    gap: 24px clamp(24px, 4vw, 70px);
+    margin-top: clamp(56px, 6vw, 90px);
+    padding-top: 32px;
+    border-top: 1px solid #0005;
   }
   h2 {
-    font: 500 17px/1.4 var(--font-sans);
+    font-size: clamp(1.2rem, 2vw, 1.8rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  div {
+    container-type: inline-size;
   }
   div > :global(.big) {
     max-width: 760px;
-    font: 400 29px/1.28 var(--font-sans);
-    letter-spacing: -0.015em;
+    font-size: clamp(1.375rem, 2vw, 1.8rem);
+    line-height: 1.28;
+    letter-spacing: -0.01em;
     text-wrap: pretty;
   }
   div > :global(p + p) {
     max-width: 620px;
-    margin-top: 20px;
-    line-height: 1.5;
+    margin-top: 16px;
   }
   div > :global(p + :not(p)) {
-    margin-top: 36px;
+    margin-top: 32px;
   }
   @media (max-width: 860px) {
     section {
       grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
-      margin-top: 64px;
-      padding-top: 24px;
-    }
-    div > :global(.big) {
-      font-size: 23px;
     }
   }
 </style>

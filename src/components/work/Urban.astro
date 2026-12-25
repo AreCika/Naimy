@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Arrow from '../Arrow.astro';
 import Note from '../Note.astro';
 import Section from '../Section.astro';
 import cover from '../../assets/mg-cover.webp';
@@ -27,8 +28,8 @@ const pages = [
     {pages.map(({ src, alt }) => <Image src={src} alt={alt} />)}
   </div>
   <div class="controls">
-    <button type="button" aria-label="Previous page">←</button>
-    <button type="button" aria-label="Next page">→</button>
+    <Arrow to="previous" label="Previous page" />
+    <Arrow to="next" label="Next page" />
   </div>
   <Note title="Recognition over recall">Part of the next page always shows at the edge, so you know there is more.</Note>
 </Section>
@@ -57,7 +58,7 @@ const pages = [
     display: flex;
     gap: 20px;
     margin-top: 36px;
-    padding-bottom: 14px;
+    padding-bottom: 24px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: thin;
@@ -65,25 +66,17 @@ const pages = [
   }
   .strip img {
     flex: none;
+    box-shadow: 0 1px 2px #0005, 0 12px 14px -8px #0007;
     width: auto;
     max-width: none;
-    height: min(620px, 70vh);
+    /* Two pages and the edge of the next one. */
+    height: min(62cqw, 70vh);
     scroll-snap-align: start;
   }
   .controls {
     display: flex;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  button {
-    width: 48px;
-    height: 48px;
-    border: 1.5px solid var(--color-ink);
-    font-size: 20px;
-  }
-  button:hover {
-    background: var(--color-ink);
-    color: #fff;
+    gap: 14px;
+    margin-top: 18px;
   }
   :global(.motion) .strip {
     scroll-behavior: smooth;

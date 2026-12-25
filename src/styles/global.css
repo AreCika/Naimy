@@ -9,7 +9,6 @@
   --color-ink: #0d0d0d;
   --color-red: #c9211a;
   --color-glow: #ffdf9b;
-  --color-rule: #0006;
   --color-blue: #2626b0;
   --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
   --font-lcd: "VT323", ui-monospace, monospace;
@@ -109,7 +108,7 @@
   .motion .letter {
     font-weight: var(--weight);
   }
-  /* A picture that wipes open, and may move inside its edges. */
+  /* A picture that may move inside its edges. */
   .frame {
     display: block;
     overflow: hidden;
@@ -120,23 +119,12 @@
     height: 100%;
     object-fit: cover;
   }
-  .title {
-    font: 600 58px/1 var(--font-sans);
-    letter-spacing: -0.025em;
-  }
   .lede {
-    font: 400 29px/1.28 var(--font-sans);
-    letter-spacing: -0.01em;
+    font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+    line-height: 1.35;
     text-wrap: pretty;
   }
-  @media (max-width: 860px) {
-    .title {
-      font-size: clamp(38px, 11.4vw, 58px);
-    }
-    .lede {
-      font-size: 23px;
-    }
-  }
+  .title,
   .heading {
     font-size: clamp(2.1rem, 5.2vw, 4.7rem);
     font-weight: 600;
@@ -183,6 +171,12 @@
     rotate: var(--tilt, -1.4deg);
     transform-origin: 50% 0;
     transition: transform 0.6s var(--later, 0s) var(--ease-soft), opacity 0.3s var(--later, 0s);
+  }
+  /* A wide picture printed on paper, hung straight. */
+  .photo {
+    --tilt: 0deg;
+    width: 100%;
+    padding: clamp(8px, 1vw, 14px);
   }
   .wait .sheet {
     opacity: 0;
@@ -253,25 +247,8 @@
     transform: scaleX(0);
     transform-origin: left;
   }
-  .text-link {
-    position: relative;
-    min-height: 44px;
-    padding: 12px 0;
-    font-weight: 500;
-  }
-  .text-link::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 8px;
-    height: 1.5px;
-    background: currentColor;
-  }
-  .text-link:hover::after {
-    opacity: 0;
-  }
 }
 
 @utility wrap {
-  width: min(1120px, 100% - 48px);
-  margin-inline: auto;
+  margin-inline: var(--spacing-gut);
 }

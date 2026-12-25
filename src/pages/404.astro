@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+---
+<Base title="Page not found" description="This page does not exist.">
+  <PageHead title="Page not found">
+    The address may be wrong, or the page has moved. <a href="/">Go to the home page</a>
+  </PageHead>
+</Base>
+
+<style>
+  a {
+    color: var(--color-ink);
+    text-decoration: underline 1.5px;
+    text-underline-offset: 6px;
+  }
+</style>

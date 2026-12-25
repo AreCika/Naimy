@@ -22,14 +22,14 @@ const glyphs = [
 ];
 ---
 <div class="stage" role="group" aria-label="Chrome characters">
-  {glyphs.map(({ src, name, left, top, height }) => (
+  {glyphs.map(({ src, name, left, top, height }, i) => (
     <button
       type="button"
       class="glyph tone"
       aria-describedby="stage-help"
       style={`--left:${left}%;--top:${top}%;--height:${height}px;--ratio:${src.width / src.height}`}
     >
-      <Image src={src} alt={`Chrome ${name}`} loading="eager" />
+      <Image src={src} alt={`Chrome ${name}`} loading={i ? 'lazy' : 'eager'} />
     </button>
   ))}
 </div>

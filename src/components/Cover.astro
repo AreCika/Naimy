@@ -19,7 +19,7 @@ const style = `view-transition-name: ${project.id}`;
 ---
 <div class:list={['frame', className]} style={style} data-slow={slow} {...rest}>
   {project.id === 'firebender' ? (
-    <Video src={firebender} poster={cover.src} aria-label={coverAlt} />
+    <Video src={firebender} poster={cover.src} width={cover.width} height={cover.height} aria-label={coverAlt} loading={loading} />
   ) : (
     <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading={loading} />
   )}

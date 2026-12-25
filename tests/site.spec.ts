@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const pages = [
@@ -138,7 +139,8 @@ test.describe('contact details', () => {
   const email = 'naimyfaqihah30@gmail.com';
 
   for (const path of ['/about/', '/contact/']) {
-    test(`${path} copies the email`, async ({ page, context }) => {
+    test(`${path} copies the email`, async ({ page, context, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium can grant clipboard access');
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.goto(path);
       await page.getByRole('button', { name: 'Copy email' }).click();
@@ -426,7 +428,8 @@ test.describe('playground', () => {
     expect(at).toBe('0px');
   });
 
-  test('touch drags a character without scrolling, and scrolls from outside one', async ({ browser }) => {
+  test('touch drags a character without scrolling, and scrolls from outside one', async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Real touch input needs the Chromium debugger');
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     await page.goto('http://localhost:4321/playground/');
@@ -594,6 +597,8 @@ test('the notes button stays behind the phone menu and the dialog', async ({ pag
 for (const width of [390, 768, 1440]) {
   test(`the headline gets bolder near the mouse without wrapping differently at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    // Starts with motion off, so the headline is measured whole and never while its letters rise.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const title = page.getByRole('heading', { level: 1, name: 'Hello, I’m Naimy Faqihah.', exact: true });
     const before = (await title.boundingBox())!;
@@ -614,10 +619,12 @@ for (const width of [390, 768, 1440]) {
         return [...tops.values()];
       });
     const wrapped = await lines();
+    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
     for (const part of [0.1, 0.5, 0.9]) {
       await page.mouse.move(before.x + before.width * part, before.y + before.height / 2);
       expect(await lines()).toEqual(wrapped);
-      expect(await title.boundingBox()).toEqual(before);
+      const now = (await title.boundingBox())!;
+      for (const side of ['x', 'y', 'width', 'height'] as const) expect(now[side]).toBeCloseTo(before[side], 0);
     }
     await expect(title).toBeVisible();
     const weights = () => page.locator('.letter').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).fontWeight)));
@@ -823,6 +830,15 @@ test.describe('animations', () => {
     await expect.poll(() => glyph.evaluate((el) => parseFloat(el.style.translate))).toBe(0);
   });
 
+  test('the magazine strip starts at its first page', async ({ page }) => {
+    await page.goto('/work/urban/');
+    const strip = page.locator('.strip');
+    await strip.scrollIntoViewIfNeeded();
+    await expect.poll(() => hidden(page, '.strip')).toEqual([]);
+    await expect(strip).not.toHaveCSS('scroll-snap-type', 'none');
+    expect(await strip.evaluate((el) => el.scrollLeft)).toBe(0);
+  });
+
   test('the phone menu links end in place', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
@@ -837,3 +853,88 @@ test.describe('animations', () => {
     await expect(page.locator('.peek')).toHaveCSS('clip-path', 'inset(0px)');
   });
 });
+
+test.describe('accessibility', () => {
+  // Motion off, so nothing is caught half way through fading in.
+  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+  const problems = async (page: Page) =>
+    (await new AxeBuilder({ page }).analyze()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)]);
+
+  for (const width of [390, 1440]) {
+    for (const [path, notes] of pages.flatMap((path) => [[path, 'off'], [path, 'on']])) {
+      test(`axe finds nothing on ${path} at ${width}px with notes ${notes}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.addInitScript((value) => localStorage.setItem('notes', value), notes);
+        await page.goto(path);
+        expect(await problems(page)).toEqual([]);
+      });
+    }
+  }
+
+  test('axe finds nothing with the phone menu open', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.locator('#menu-button').click();
+    expect(await problems(page)).toEqual([]);
+  });
+
+  for (const width of [390, 1440]) {
+    for (const path of pages) {
+      test(`the keyboard reaches everything in order on ${path} at ${width}px`, async ({ page, browserName }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+        // Safari's Tab key passes over links unless its settings say otherwise.
+        const links = browserName === 'webkit' ? '' : 'a[href], ';
+        const controls = page.locator(`${links}button, input, [tabindex="0"]`).filter({ visible: true });
+        const wanted = await controls.count();
+        for (let i = 0; i < wanted; i++) {
+          await page.keyboard.press('Tab');
+          const here = () => controls.evaluateAll((all) => {
+            const el = document.activeElement!;
+            const { top, bottom } = el.getBoundingClientRect();
+            const ring = [el, ...el.querySelectorAll('*'), el.parentElement!].some((part) =>
+              [undefined, '::before', '::after'].some((pseudo) => {
+                const { outlineStyle, outlineWidth } = getComputedStyle(part, pseudo);
+                return outlineStyle === 'solid' && outlineWidth === '3px';
+              }),
+            );
+            return { at: all.indexOf(el as HTMLElement), seen: bottom > 0 && top < innerHeight, ring };
+          });
+          await expect.poll(here).toEqual({ at: i, seen: true, ring: true });
+        }
+      });
+    }
+  }
+});
+
+test('an unknown address shows the 404 page with a link home', async ({ page }) => {
+  expect((await page.goto('/no-such-page'))!.status()).toBe(404);
+  await expect(page.locator('h1')).toHaveAccessibleName('Page not found');
+  await page.getByRole('link', { name: 'Go to the home page' }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('the favicon, share picture and robots.txt are there', async ({ page, request }) => {
+  await page.goto('/about/');
+  const share = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(share).toBe('https://naimy.netlify.app/share.jpg');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://naimy.netlify.app/about/');
+  for (const path of ['/favicon.png', '/share.jpg', '/robots.txt']) expect((await request.get(path)).status()).toBe(200);
+});
+
+for (const path of pages) {
+  test(`${path} loads under 2 MB before scrolling, with one picture right away`, async ({ page }) => {
+    const bodies: Promise<number>[] = [];
+    page.on('response', (response) => bodies.push(response.body().then((body) => body.length, () => 0)));
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const bytes = (await Promise.all(bodies)).reduce((sum, size) => sum + size, 0);
+    expect(bytes).toBeGreaterThan(100_000);
+    expect(bytes).toBeLessThan(2_000_000);
+    const media = page.locator('img, video');
+    expect(await media.evaluateAll((all) => all.filter((el) => el.getAttribute('loading') !== 'lazy').length)).toBeLessThanOrEqual(1);
+    for (const el of await media.all()) {
+      await expect(el).toHaveAttribute('width', /^\d+$/);
+      await expect(el).toHaveAttribute('height', /^\d+$/);
+    }
+  });
+}

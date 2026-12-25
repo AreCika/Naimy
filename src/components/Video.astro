@@ -7,7 +7,8 @@ interface Props extends HTMLAttributes<'video'> {
   'aria-label': string;
 }
 ---
-<video muted loop playsinline preload="none" {...Astro.props}></video>
+<!-- Firefox puts videos in the Tab order. -->
+<video tabindex="-1" muted loop playsinline preload="none" loading="lazy" {...Astro.props}></video>
 
 <script>
   const root = document.documentElement;

@@ -22,6 +22,7 @@ let views: (() => void)[] = [];
 function onView(trigger: Element, ...[targets, keyframes, options]: Parameters<typeof animate>) {
   const animation = finishable(animate(targets, keyframes, { ease, ...options, autoplay: false }));
   views.push(() => stops.push(inView(trigger, () => animation.play(), { margin })));
+  return animation;
 }
 
 // Runs an endless animation only while it is on screen.
@@ -130,7 +131,11 @@ function entrances() {
     onView(list, all('li', list), { opacity: [0, 1], y: [24, 0] }, { duration: 0.7, delay: stagger(0.12) });
   }
   for (const strip of all('.strip')) {
-    onView(strip, all('img', strip), { opacity: [0, 1], x: [90, 0] }, { duration: 0.9, delay: stagger(0.09) });
+    // Firefox snaps to the pages where they are mid-slide, which scrolls the strip.
+    strip.style.scrollSnapType = 'none';
+    onView(strip, all('img', strip), { opacity: [0, 1], x: [90, 0] }, { duration: 0.9, delay: stagger(0.09) }).then(
+      () => (strip.style.scrollSnapType = ''),
+    );
   }
   all('dd').forEach(countUp);
   all('.phone').forEach(showSlider);
@@ -253,7 +258,7 @@ function slideSkills(skills: HTMLElement) {
   addEventListener('scroll', () => {
     const fast = 1 + Math.min(8, Math.abs(scrollY - lastY) * 0.1);
     lastY = scrollY;
-    if (fast < line.playbackRate) return;
+    if (line.playState !== 'running' || fast < line.playbackRate) return;
     settle?.stop();
     // Changing the rate of a line that is about to start would hold it back.
     settle = animate(fast, 1, { duration: 0.9, ease: 'easeOut', onUpdate: (speed) => line.pending || (line.playbackRate = speed) });
@@ -267,7 +272,8 @@ function float(glyph: HTMLElement, i: number) {
   const events = new AbortController();
   const { signal } = events;
   let end: ((gently?: boolean) => void) | undefined;
-  let moved = false;
+  // Not at its starting place, if motion was switched off and on again.
+  let moved = /[1-9]/.test(glyph.style.translate);
 
   const begin = () => {
     end = loop(glyph, animate(picture, { y: [0, -10, 0] }, { duration: 4.5 + i * 0.35, ease: 'easeInOut', repeat: Infinity }));

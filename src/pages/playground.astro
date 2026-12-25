@@ -73,6 +73,8 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
       image.alt = `${name}, full layout`;
       image.src = full!;
       picture.replaceChildren(image);
+      // Safari does not focus a clicked button, and closing gives focus back to what had it.
+      button.focus();
       dialog.showModal();
       dialog.scrollTop = 0;
     }),

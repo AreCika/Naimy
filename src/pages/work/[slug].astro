@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Cover from '../../components/Cover.astro';
+import Note from '../../components/Note.astro';
 import PageHead from '../../components/PageHead.astro';
 import BuyBye from '../../components/work/BuyBye.astro';
 import Firebender from '../../components/work/Firebender.astro';
@@ -23,6 +24,7 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
   <a class="back" href={`/#${project.id}`}><span aria-hidden="true">←</span> All work</a>
   <PageHead title={title} compact>{intro}</PageHead>
   <Cover project={project} class="cover" sizes="(max-width: 860px) calc(100vw - 48px), 1120px" loading="eager" />
+  <Note title="User control and freedom">All work and the browser back button both return you to the same place in the list.</Note>
   <Sections />
   <a class="next" href={`/work/${next.id}/`}>
     <span class="name">{next.data.title}</span>

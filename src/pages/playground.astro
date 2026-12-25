@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import Note from '../components/Note.astro';
 import PageHead from '../components/PageHead.astro';
 import Stage from '../components/Stage.astro';
 import menu from '../assets/pg-menu.webp';
@@ -33,6 +34,7 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   <Stage>
     <button type="button" class="text-link" {...opens('Chrome lettering', alphabet)}>See the full alphabet</button>
   </Stage>
+  <Note title="Affordance, error recovery">The cursor turns into a hand over each character. Put them back undoes everything.</Note>
   <div class="tiles">
     {tiles.map(({ name, text, cover, full }) => (
       <button type="button" class="tile" data-lit {...opens(name, full)}>
@@ -120,6 +122,8 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   }
   :global(html:has(dialog[open])) {
     overflow: hidden;
+    /* The backdrop over the paper colour, for the empty scrollbar strip it cannot reach. */
+    background: color-mix(in srgb, rgb(22 22 22) 86%, var(--color-paper));
   }
   form {
     position: sticky;

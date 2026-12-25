@@ -1,0 +1,22 @@
+---
+interface Props {
+  title: string;
+}
+---
+<p class="note"><b>{Astro.props.title}.</b> <slot /></p>
+
+<style>
+  .note {
+    display: none;
+    max-width: 520px;
+    margin: 20px 0;
+    padding: 12px 14px;
+    border: 1.5px solid var(--color-blue);
+    background: var(--color-paper);
+    color: var(--color-blue);
+    font: 500 15px/1.45 var(--font-heading);
+  }
+  :global(.notes) .note {
+    display: block;
+  }
+</style>

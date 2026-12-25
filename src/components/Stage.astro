@@ -41,7 +41,8 @@ const glyphs = [
 
 <script>
   const stage = document.querySelector<HTMLElement>('.stage')!;
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const root = document.documentElement;
+  const still = () => !root.classList.contains('motion');
   const arrows: Record<string, [number, number]> = {
     ArrowLeft: [-24, 0],
     ArrowRight: [24, 0],
@@ -92,7 +93,7 @@ const glyphs = [
     });
     el.addEventListener('lostpointercapture', (e) => {
       // Held still before letting go means placed, not thrown.
-      if (still.matches || e.timeStamp - movedAt > 60) stop();
+      if (still() || e.timeStamp - movedAt > 60) stop();
       else glide(performance.now());
     });
     el.addEventListener('keydown', (e) => {
@@ -104,7 +105,9 @@ const glyphs = [
     });
 
     return {
-      clamp: () => moveTo(x, y),
+      stop,
+      // CSS keeps an unmoved character inside, and a stage with no width has no edges to keep to.
+      clamp: () => stage.clientWidth && (x || y) && moveTo(x, y),
       reset: () => {
         stop();
         moveTo(0, 0);
@@ -112,6 +115,7 @@ const glyphs = [
     };
   });
 
+  new MutationObserver(() => still() && glyphs.forEach((glyph) => glyph.stop())).observe(root, { attributeFilter: ['class'] });
   new ResizeObserver(() => glyphs.forEach((glyph) => glyph.clamp())).observe(stage);
   document.querySelector('#reset')!.addEventListener('click', () => glyphs.forEach((glyph) => glyph.reset()));
 </script>

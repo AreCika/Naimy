@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Note from '../Note.astro';
 import Section from '../Section.astro';
 import cover from '../../assets/mg-cover.webp';
 import welcome from '../../assets/mg-p1.webp';
@@ -29,6 +30,7 @@ const pages = [
     <button type="button" aria-label="Previous page">←</button>
     <button type="button" aria-label="Next page">→</button>
   </div>
+  <Note title="Recognition over recall">The next page always peeks in at the edge, so nobody has to guess that there is more.</Note>
 </Section>
 
 <Section title="Type and colour">
@@ -84,10 +86,8 @@ const pages = [
     background: var(--color-ink);
     color: #fff;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .strip {
-      scroll-behavior: smooth;
-    }
+  :global(.motion) .strip {
+    scroll-behavior: smooth;
   }
   @media (max-width: 860px) {
     /* Sized from the width so the next page still peeks in on small phones. */

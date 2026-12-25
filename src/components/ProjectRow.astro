@@ -22,6 +22,7 @@ const { id, data } = Astro.props.project;
       loading={data.order === 1 ? 'eager' : 'lazy'}
     />
   </a>
+  <slot />
 </article>
 
 <style>

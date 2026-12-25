@@ -25,7 +25,7 @@ const current = (href: string) =>
   const root = document.documentElement;
   const header = document.querySelector<HTMLElement>('#header')!;
   const button = document.querySelector<HTMLButtonElement>('#menu-button')!;
-  const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer');
+  const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer, #notes-button');
   const isOpen = () => root.classList.contains('menu-open');
 
   function setMenu(open: boolean) {

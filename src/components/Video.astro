@@ -10,14 +10,22 @@ interface Props extends HTMLAttributes<'video'> {
 <video muted loop playsinline preload="none" {...Astro.props}></video>
 
 <script>
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const observer = new IntersectionObserver((entries) =>
-    entries.forEach(({ target, isIntersecting }) => {
-      const video = target as HTMLVideoElement;
+  const root = document.documentElement;
+  const videos = document.querySelectorAll('video');
+  const onScreen = new Set<Element>();
+
+  function update() {
+    const motion = root.classList.contains('motion');
+    videos.forEach((video) => {
       // The poster stays up if the browser refuses to play.
-      if (isIntersecting && !still.matches) video.play().catch(() => {});
+      if (motion && onScreen.has(video)) video.play().catch(() => {});
       else video.pause();
-    }),
-  );
-  document.querySelectorAll('video').forEach((video) => observer.observe(video));
+    });
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((e) => (e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target)));
+    update();
+  });
+  videos.forEach((video) => observer.observe(video));
+  new MutationObserver(update).observe(root, { attributeFilter: ['class'] });
 </script>

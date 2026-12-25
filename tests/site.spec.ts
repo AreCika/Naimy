@@ -15,8 +15,9 @@ for (const width of [390, 768, 1440]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 844 } });
 
-    for (const path of pages) {
-      test(`${path} is sound`, async ({ page }) => {
+    for (const [path, notes] of pages.flatMap((path) => [[path, 'off'], [path, 'on']])) {
+      test(`${path} is sound with notes ${notes}`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem('notes', value), notes);
         const errors: string[] = [];
         page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
         page.on('pageerror', (e) => errors.push(e.message));
@@ -33,6 +34,19 @@ for (const width of [390, 768, 1440]) {
         await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
         for (const img of await page.locator('img').all()) {
           expect((await img.getAttribute('alt'))?.trim()).toBeTruthy();
+        }
+        const shown = await page.locator('.note:visible').count();
+        if (notes === 'on') expect(shown).toBeGreaterThanOrEqual(3);
+        else expect(shown).toBe(0);
+        await expect(page.locator('a .note')).toHaveCount(0);
+
+        // At the end of the page the notes button sits clear of the footer links.
+        await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+        const button = (await page.locator('#notes-button').boundingBox())!;
+        for (const link of await page.locator('footer :is(a, button)').all()) {
+          const box = (await link.boundingBox())!;
+          const apart = box.y + box.height <= button.y || box.x + box.width <= button.x;
+          expect(apart, await link.innerText()).toBe(true);
         }
         expect(errors).toEqual([]);
       });
@@ -352,6 +366,22 @@ test.describe('playground', () => {
     await expect.poll(() => insideStage(page)).toBe(true);
   });
 
+  test('characters keep their places when the stage briefly has no width', async ({ page }) => {
+    await page.goto('/playground/');
+    await page.getByRole('button', { name: 'Chrome 5' }).press('ArrowRight');
+    const places = () => page.locator('.glyph').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().x));
+    const before = await places();
+    const setWidth = (width: string) =>
+      page.locator('.stage').evaluate(async (el: HTMLElement, value) => {
+        el.style.width = value;
+        // Two frames, so the resize has been handled.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, width);
+    await setWidth('0');
+    await setWidth('');
+    expect(await places()).toEqual(before);
+  });
+
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`a thrown character ${reducedMotion === 'reduce' ? 'stops' : 'glides'} with ${reducedMotion}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
@@ -370,6 +400,8 @@ test.describe('playground', () => {
   }
 
   test('arrow keys move a character and the reset puts it back', async ({ page }) => {
+    // Tall enough that focusing the character does not scroll the page.
+    await page.setViewportSize({ width: 1440, height: 1200 });
     await page.goto('/playground/');
     const five = page.getByRole('button', { name: 'Chrome 5' });
     const start = (await five.boundingBox())!;
@@ -436,4 +468,167 @@ test.describe('playground', () => {
       await expect(opener).toBeFocused();
     }
   });
+});
+
+test.describe('motion switch', () => {
+  const root = (page: Page) => page.locator('html');
+
+  test('is remembered on another page and by the back button', async ({ page }) => {
+    await page.goto('/');
+    await expect(root(page)).toHaveClass(/\bmotion\b/);
+    await page.getByRole('button', { name: 'Motion on' }).click();
+    await expect(page.getByRole('button', { name: 'Motion off' })).toBeVisible();
+    await page.goto('/about/');
+    await expect(root(page)).not.toHaveClass(/\bmotion\b/);
+    await expect(page.getByRole('button', { name: 'Motion off' })).toBeVisible();
+
+    await page.evaluate(() => {
+      localStorage.setItem('motion', 'on');
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    await expect(page.getByRole('button', { name: 'Motion on' })).toBeVisible();
+  });
+
+  test('starts off with reduced motion, unless the visitor has chosen', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Motion off' }).click();
+    await page.goto('/about/');
+    await expect(page.getByRole('button', { name: 'Motion on' })).toBeVisible();
+  });
+
+  test('pauses and plays the video on screen', async ({ page }) => {
+    await page.goto('/work/laptop-box/');
+    const video = page.locator('video');
+    await video.scrollIntoViewIfNeeded();
+    await expect(video).toHaveJSProperty('paused', false);
+    const toggle = () => page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
+    await toggle();
+    await expect(video).toHaveJSProperty('paused', true);
+    await toggle();
+    await expect(video).toHaveJSProperty('paused', false);
+  });
+
+  test('stops a gliding character at once', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await page.goto('/playground/');
+    const two = page.getByRole('button', { name: 'Chrome 2' });
+    await two.scrollIntoViewIfNeeded();
+    const box = (await two.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y, { steps: 3 });
+    await page.mouse.up();
+    // Read in the page, so the glide has no time to end by itself.
+    const [thrown, stopped, later] = await two.evaluate(async (el) => {
+      const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const first = el.style.translate;
+      await wait(50);
+      const gliding = el.style.translate !== first;
+      document.querySelector<HTMLElement>('#motion-button')!.click();
+      await wait(0);
+      const at = el.style.translate;
+      await wait(300);
+      return [gliding, at, el.style.translate];
+    });
+    expect(thrown).toBe(true);
+    expect(later).toBe(stopped);
+  });
+
+  for (const motion of ['on', 'off']) {
+    test(`pages change ${motion === 'on' ? 'with' : 'without'} a transition when motion is ${motion}`, async ({ page }) => {
+      await page.addInitScript((value) => {
+        localStorage.setItem('motion', value);
+        addEventListener('pagereveal', (e) => ((window as any).transition = !!(e as any).viewTransition));
+      }, motion);
+      await page.goto('/');
+      await page.locator('#urban a').click();
+      await expect(page).toHaveURL('/work/urban/');
+      await expect.poll(() => page.evaluate(() => (window as any).transition)).toBe(motion === 'on');
+      const name = await page.locator('.cover').evaluate((el) => getComputedStyle(el).viewTransitionName);
+      expect(name).toBe('urban');
+    });
+  }
+});
+
+test('the notes show, stay shown on another page, and hide again', async ({ page }) => {
+  await page.goto('/');
+  const notes = page.locator('.note');
+  await expect(notes.first()).toBeHidden();
+  await page.getByRole('button', { name: 'Show HCI notes' }).click();
+  for (const note of await notes.all()) await expect(note).toBeVisible();
+  await page.goto('/contact/');
+  await expect(page.getByText('Error prevention.')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide HCI notes' }).click();
+  for (const note of await notes.all()) await expect(note).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show HCI notes' })).toBeVisible();
+});
+
+test('the notes button stays behind the phone menu and the dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/playground/');
+  const covered = () =>
+    page.locator('#notes-button').evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2) !== el;
+    });
+  expect(await covered()).toBe(false);
+  await page.locator('#menu-button').click();
+  expect(await covered()).toBe(true);
+  await page.locator('#menu-button').click();
+  await page.locator('.tile').first().click();
+  expect(await covered()).toBe(true);
+});
+
+for (const width of [390, 768, 1440]) {
+  test(`the headline gets bolder near the mouse without wrapping differently at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const title = page.getByRole('heading', { level: 1, name: 'Hello, I’m Naimy Faqihah.', exact: true });
+    const before = (await title.boundingBox())!;
+    const lines = () =>
+      title.evaluate((h1) => {
+        const tops = new Map<number, string>();
+        const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          [...node.textContent!].forEach((letter, i) => {
+            if (letter === ' ') return;
+            range.setStart(node!, i);
+            range.setEnd(node!, i + 1);
+            const top = Math.round(range.getBoundingClientRect().top / 10);
+            tops.set(top, (tops.get(top) ?? '') + letter);
+          });
+        }
+        return [...tops.values()];
+      });
+    const wrapped = await lines();
+    for (const part of [0.1, 0.5, 0.9]) {
+      await page.mouse.move(before.x + before.width * part, before.y + before.height / 2);
+      expect(await lines()).toEqual(wrapped);
+      expect(await title.boundingBox()).toEqual(before);
+    }
+    await expect(title).toBeVisible();
+    const weights = () => page.locator('.letter').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).fontWeight)));
+    expect(Math.max(...(await weights()))).toBeGreaterThan(600);
+    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
+    expect(Math.max(...(await weights()))).toBe(500);
+  });
+}
+
+test('all text shows without JavaScript, and the switches do not', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of pages) {
+    await page.goto(`http://localhost:4321${path}`);
+    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li):not(.note, dialog *)').all()) {
+      await expect(text).toBeVisible();
+      expect(await text.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    }
+    await expect(page.locator('#motion-button')).toBeHidden();
+    await expect(page.locator('#notes-button')).toBeHidden();
+    await expect(page.locator('.note:visible')).toHaveCount(0);
+  }
+  await context.close();
 });

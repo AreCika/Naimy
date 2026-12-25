@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import Note from '../components/Note.astro';
 import { email, resume } from '../site';
 
 interface Props {
@@ -17,24 +18,50 @@ const { title, description } = Astro.props;
     <title>{title} | Naimy Faqihah</title>
     <meta name="description" content={description} />
     <link rel="icon" href="data:," />
-    <script is:inline>document.documentElement.classList.add('js');</script>
+    <script is:inline>
+      {
+        const root = document.documentElement;
+        const apply = () => {
+          let saved = {};
+          try {
+            saved = localStorage;
+          } catch {}
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          root.classList.toggle('motion', saved.motion ? saved.motion === 'on' : !reduced);
+          root.classList.toggle('notes', saved.notes === 'on');
+        };
+        root.classList.add('js');
+        apply();
+        // The back button can restore a page from before a choice was made.
+        addEventListener('pageshow', (e) => e.persisted && apply());
+        const skip = (e) => root.classList.contains('motion') || e.viewTransition?.skipTransition();
+        addEventListener('pageswap', skip);
+        addEventListener('pagereveal', skip);
+      }
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="wrap">
       <Header />
-      <main id="main" tabindex="-1"><slot /></main>
+      <main id="main" tabindex="-1">
+        <Note title="Visibility of system status, Hick's law">The line under the current page shows where you are. Four links keep the choice quick. On phones they sit behind one menu button, so the screen starts clean.</Note>
+        <slot />
+      </main>
       <footer>
         <span class="text-blue">© 2026 Naimy Faqihah</span>
         <div class="links">
           <a href={`mailto:${email}`}>Email</a>
           <a href={resume}>Resume</a>
+          <button type="button" id="motion-button">Motion <span class="if-on">on</span><span class="if-off">off</span></button>
         </div>
+        <Note title="User control and freedom">Motion can be switched off here at any time. It also starts off for anyone whose device asks for reduced motion.</Note>
         <p>
           Layout based on <a href="https://www.figma.com/community/file/829474905036527548">“Portfolio Website Sample” by Feyza Okumus</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted.
         </p>
       </footer>
     </div>
+    <button type="button" id="notes-button"><span class="if-off">Show</span><span class="if-on">Hide</span> HCI notes</button>
   </body>
 </html>
 
@@ -45,9 +72,43 @@ const { title, description } = Astro.props;
     { rootMargin: '-42% 0px' },
   );
   document.querySelectorAll('[data-lit]').forEach((el) => observer.observe(el));
+
+  for (const choice of ['motion', 'notes']) {
+    document.querySelector(`#${choice}-button`)!.addEventListener('click', () => {
+      const on = document.documentElement.classList.toggle(choice);
+      try {
+        localStorage.setItem(choice, on ? 'on' : 'off');
+      } catch {}
+    });
+  }
 </script>
 
 <style>
+  button {
+    cursor: pointer;
+  }
+  :global(html:not(.js)) button,
+  :global(html:not(.motion)) #motion-button .if-on,
+  :global(.motion) #motion-button .if-off,
+  :global(html:not(.notes)) #notes-button .if-on,
+  :global(.notes) #notes-button .if-off {
+    display: none;
+  }
+  /* Below the header, so the open phone menu covers it. */
+  #notes-button {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 5;
+    height: 48px;
+    padding: 0 20px;
+    background: var(--color-ink);
+    color: #fff;
+    font: 500 15px/1 var(--font-heading);
+  }
+  :global(.notes) #notes-button {
+    background: var(--color-blue);
+  }
   .skip {
     position: absolute;
     left: 16px;
@@ -76,11 +137,11 @@ const { title, description } = Astro.props;
     display: flex;
     gap: 32px;
   }
-  .links a {
+  .links :is(a, button) {
     padding: 12px 0;
     text-underline-offset: 6px;
   }
-  .links a:hover {
+  .links :is(a, button):hover {
     text-decoration: underline;
   }
   p {

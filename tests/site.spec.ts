@@ -1318,30 +1318,24 @@ const listen = (page: Page) =>
     (window as any).clicks = 0;
     // Playwright's WebKit for Windows has no Web Audio, so it gets a silent stand-in.
     if (!('AudioContext' in window)) {
-      const level = { setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} };
+      const level = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
       const part = () => ({ gain: level, frequency: {}, connect: (to: unknown) => to, start: () => (window as any).clicks++, stop() {} });
       (window as any).AudioContext = class {
         born = performance.now();
-        sampleRate = 44100;
         get currentTime() {
           return (performance.now() - this.born) / 1000;
         }
         resume() {}
         createGain = part;
         createOscillator = part;
-        createBiquadFilter = part;
-        createBufferSource = part;
-        createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
       };
       return;
     }
-    for (const type of [OscillatorNode, AudioBufferSourceNode]) {
-      const start = type.prototype.start;
-      type.prototype.start = function (this: any, when?: number) {
-        (window as any).clicks++;
-        start.call(this, when);
-      };
-    }
+    const { start } = OscillatorNode.prototype;
+    OscillatorNode.prototype.start = function (when?: number) {
+      (window as any).clicks++;
+      start.call(this, when);
+    };
   });
 
 test.describe('header', () => {
@@ -1580,73 +1574,198 @@ test.describe('results, places and skills', () => {
   }
 });
 
+// Stands in for Spotify, so the tests need no internet. It keeps a place in the song as the real player does,
+// and window.spotify lets a test press play, let time pass or end the song.
+const full = 223_000;
+const standIn = (duration: number) => {
+  const state = ((window as any).spotify = {
+    position: 0,
+    playing: false,
+    loads: 0,
+    alive: false,
+    tell: (position: number) => {},
+    press: () => {},
+    end: () => {},
+  });
+  (window as any).onSpotifyIframeApiReady({
+    createController(spot: HTMLElement, { height }: { height: number }, created: (controller: unknown) => void) {
+      const frame = document.createElement('iframe');
+      frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      frame.width = '100%';
+      frame.height = String(height);
+      frame.style.border = '0';
+      spot.replaceWith(frame);
+      state.alive = true;
+      const heard: Record<string, ((event: unknown) => void)[]> = {};
+      const fire = (name: string, data = {}) => heard[name]?.forEach((listener) => listener({ data }));
+      let ready = false;
+      let waiting = false;
+      state.tell = (position) => {
+        state.position = position;
+        fire('playback_update', { duration, position, isPaused: !state.playing, isBuffering: false });
+      };
+      state.press = () => {
+        state.playing = true;
+        // The first news has no length yet.
+        fire('playback_update', { duration: 0, position: 0, isPaused: false, isBuffering: true });
+        state.tell(state.position);
+      };
+      // The real one says it is over twice.
+      state.end = () => {
+        state.tell(duration);
+        fire('playback_update', { duration, position: duration, isPaused: false, isBuffering: false });
+      };
+      created({
+        addListener: (name: string, listener: () => void) => (heard[name] ??= []).push(listener),
+        loadEntity(uri: string, video: boolean, startAt = 0) {
+          state.loads++;
+          state.playing = ready = waiting = false;
+          state.position = Math.min(startAt * 1000, duration);
+          frame.src = `https://open.spotify.com/embed/${uri.split(':').slice(1).join('/')}?t=${startAt}`;
+          frame.onload = () => {
+            ready = true;
+            fire('ready');
+            if (waiting) state.press();
+          };
+        },
+        play: () => (ready ? state.press() : (waiting = true)),
+        destroy() {
+          state.alive = state.playing = false;
+          frame.remove();
+        },
+      });
+    },
+  });
+};
+const spotify = async (page: Page, duration = full) => {
+  const asked: string[] = [];
+  page.on('request', (request) => /spotify|scdn/.test(new URL(request.url()).host) && asked.push(request.url()));
+  await page.route(/spotify|scdn/, (route) =>
+    route.request().url().includes('iframe-api')
+      ? route.fulfill({ contentType: 'text/javascript', body: `(${standIn})(${duration})` })
+      : route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><title>Player</title><button>Play</button></html>' }),
+  );
+  return asked;
+};
+
 test.describe('music card', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   const parts = (page: Page) => {
     const card = page.getByRole('region', { name: 'Music player' });
     const button = (name: string) => card.getByRole('button', { name, exact: true });
-    return { card, button, song: card.locator('strong'), now: card.locator('.now'), open: page.getByRole('button', { name: 'Play music', exact: true }).and(page.locator('#play-music')) };
+    return { card, button, frame: card.locator('iframe'), link: card.getByRole('link', { name: 'Open in Spotify' }), open: page.locator('#play-music') };
   };
-  const sounds = (page: Page) => page.evaluate(() => (window as any).clicks as number);
+  const state = (page: Page) => page.evaluate(() => { const { position, playing, loads, alive } = (window as any).spotify ?? {}; return { position, playing, loads, alive }; });
   const arrived = (page: Page) => expect(page.locator('.music')).not.toHaveClass(/arriving/);
 
-  test('makes no sound before a press, then plays, pauses and changes song', async ({ page }) => {
-    await listen(page);
-    await page.goto('/');
-    const { card, button, song, now } = parts(page);
+  test('asks Spotify for nothing before a press, then shows its player and starts at 2:28', async ({ page }) => {
+    const asked = await spotify(page);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const { card, button, frame } = parts(page);
     await arrived(page);
+    await expect(card).toContainText('Secret Door');
+    await expect(card).toContainText('Arctic Monkeys');
+    await expect(card.getByRole('button')).toHaveCount(3);
     await page.mouse.wheel(0, 900);
-    await page.getByRole('button', { name: 'Next project' }).click();
-    await button('Next song').click();
-    await expect(song).toHaveText('Night loop');
-    await button('Previous song').click();
-    await expect(song).toHaveText('Slow loop');
     await page.waitForTimeout(400);
-    expect(await sounds(page)).toBe(0);
-    await expect(now).toHaveText('0:00');
+    expect(asked).toEqual([]);
+    await expect(frame).toHaveCount(0);
 
     await button('Play music').click();
-    await expect(now).toHaveText('0:02', { timeout: 8000 });
-    expect(await sounds(page)).toBeGreaterThan(5);
-    await expect(card.locator('.wave i').first()).not.toHaveCSS('animation-name', 'none');
-    for (const name of ['Night loop', 'Bright loop', 'Slow loop']) {
-      await button('Next song').click();
-      await expect(song).toHaveText(name);
-    }
-    await button('Previous song').click();
-    await expect(song).toHaveText('Bright loop');
-    await expect(now).toHaveText('0:01', { timeout: 8000 });
-    await button('Pause music').click();
-    const [at, made] = [await now.innerText(), await sounds(page)];
-    await page.waitForTimeout(1200);
-    expect([await now.innerText(), await sounds(page)]).toEqual([at, made]);
-    await expect(button('Play music')).toBeVisible();
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute('title', 'Spotify player');
+    await expect(frame).toHaveAttribute('allow', /autoplay.*encrypted-media/);
+    await expect(frame).toHaveAttribute('src', /4dtP86vkhzwNXCFpCtizce\?t=148$/);
+    await expect(button('Play music')).toBeHidden();
+    await expect.poll(() => state(page)).toEqual({ position: 148_000, playing: true, loads: 1, alive: true });
+    // Whole, and as wide as it needs to be.
+    const [own, inner] = [(await card.boundingBox())!, (await frame.boundingBox())!];
+    expect([inner.width, inner.height]).toEqual([300, 80]);
+    expect(inner.y + inner.height).toBeLessThanOrEqual(own.y + own.height);
+    expect(await frame.evaluate((el) => { const { x, y, width, height } = el.getBoundingClientRect(); return [[5, 5], [width / 2, 5], [width / 2, height - 5], [width - 40, 40]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === el); })).toBe(true);
+  });
+
+  for (const how of ['stops at its last second', 'goes back to 0:00']) {
+    test(`does not start again when the song ${how}, and the next press starts at 2:28`, async ({ page }) => {
+      await spotify(page);
+      await page.goto('/');
+      await parts(page).button('Play music').click();
+      await expect.poll(() => state(page)).toMatchObject({ playing: true });
+      await page.evaluate((how) => {
+        const { spotify } = window as any;
+        for (const at of [180_000, 222_500]) spotify.tell(at);
+        if (how === 'goes back to 0:00') spotify.tell(0);
+        else spotify.end();
+      }, how);
+      const over = { position: 148_000, playing: false, loads: 2, alive: true };
+      await expect.poll(() => state(page)).toEqual(over);
+      await page.waitForTimeout(500);
+      expect(await state(page)).toEqual(over);
+      await page.evaluate(() => (window as any).spotify.press());
+      expect(await state(page)).toEqual({ ...over, playing: true });
+    });
+  }
+
+  test('a short preview plays from its own start, without a jump', async ({ page }) => {
+    await spotify(page, 29_713);
+    await page.goto('/');
+    await parts(page).button('Play music').click();
+    const whole = { position: 0, playing: true, loads: 2, alive: true };
+    await expect.poll(() => state(page)).toEqual(whole);
+    await page.evaluate(() => [1000, 15_000, 29_000].forEach((window as any).spotify.tell));
+    expect(await state(page)).toEqual({ ...whole, position: 29_000 });
+    await page.evaluate(() => (window as any).spotify.end());
+    await expect.poll(() => state(page)).toEqual({ ...whole, playing: false, loads: 3 });
+  });
+
+  test('shows a link when Spotify cannot be reached, and tries again the next time', async ({ page }) => {
+    await spotify(page);
+    await page.route(/iframe-api/, (route) => route.abort());
+    await page.goto('/');
+    const { button, frame, link } = parts(page);
+    await button('Play music').click();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', 'https://open.spotify.com/track/4dtP86vkhzwNXCFpCtizce');
+    await expect(frame).toHaveCount(0);
+    await button('Close music player').click();
+    await page.unroute(/iframe-api/);
+    await page.locator('#play-music').click();
+    await expect(frame).toBeVisible();
+    await expect(link).toHaveCount(0);
+  });
+
+  test('shows the link when Spotify never answers', async ({ page }) => {
+    await spotify(page);
+    await page.route(/iframe-api/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.goto('/');
+    await parts(page).button('Play music').click();
+    await expect(parts(page).link).toBeVisible({ timeout: 13_000 });
   });
 
   test('stops when the visitor leaves the page', async ({ page }) => {
-    await listen(page);
+    await spotify(page);
     await page.goto('/');
-    await parts(page).button('Play music').click();
-    await expect(parts(page).button('Pause music')).toBeVisible();
+    const { button, frame } = parts(page);
+    await button('Play music').click();
+    await expect.poll(() => state(page)).toMatchObject({ playing: true });
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
-    await expect(parts(page).button('Play music')).toBeVisible();
-    const made = await sounds(page);
-    await page.waitForTimeout(500);
-    expect(await sounds(page)).toBe(made);
+    await expect(frame).toHaveCount(0);
+    await expect(button('Play music')).toBeVisible();
+    expect(await state(page)).toMatchObject({ playing: false, alive: false });
   });
 
-  test('closes, comes back with the button, and stays closed for the visit', async ({ page, browser }) => {
-    await listen(page);
+  test('closing stops the song and removes the player, and the card stays closed for the visit', async ({ page, browser }) => {
+    await spotify(page);
     await page.goto('/');
-    const { card, button, open } = parts(page);
+    const { card, button, frame, open } = parts(page);
     await expect(open).toBeHidden();
     await button('Play music').click();
+    await expect.poll(() => state(page)).toMatchObject({ playing: true });
     await button('Close music player').click();
     await expect(card).toBeHidden();
+    await expect(frame).toHaveCount(0);
+    expect(await state(page)).toMatchObject({ playing: false, alive: false });
     await expect(open).toBeFocused();
-    const made = await sounds(page);
-    await page.waitForTimeout(500);
-    expect(await sounds(page)).toBe(made);
 
     await page.goto('/playground/');
     await expect(page.locator('.music, #play-music')).toHaveCount(0);
@@ -1656,9 +1775,11 @@ test.describe('music card', () => {
     await open.click();
     await expect(card).toBeVisible();
     await expect(open).toBeHidden();
-    await expect(button('Pause music')).toBeFocused();
+    await expect(card).toBeFocused();
+    await expect.poll(() => state(page)).toMatchObject({ position: 148_000, playing: true });
     await page.reload();
     await expect(card).toBeVisible();
+    await expect(frame).toHaveCount(0);
     await button('Close music player').click();
 
     const visit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1668,24 +1789,30 @@ test.describe('music card', () => {
     await visit.close();
   });
 
-  test('starts closed on a phone, with the button under the player', async ({ page }) => {
-    await listen(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    const { card, button, open } = parts(page);
-    await expect(card).toBeHidden();
-    const [player, own] = [(await page.locator('.player').boundingBox())!, (await open.boundingBox())!];
-    expect(own.y).toBeGreaterThan(player.y + player.height - 60);
-    expect(own.height).toBeGreaterThanOrEqual(44);
-    await open.click();
-    await expect(button('Pause music')).toBeInViewport();
-    await arrived(page);
-    await button('Pause music').click();
-    await button('Close music player').click();
-    await expect(open).toBeVisible();
-  });
+  for (const width of [320, 390]) {
+    test(`starts closed on a ${width}px phone, with the button under the player, and fits when open`, async ({ page }) => {
+      await spotify(page);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const { card, button, frame, open } = parts(page);
+      await expect(card).toBeHidden();
+      const [player, own] = [(await page.locator('.player').boundingBox())!, (await open.boundingBox())!];
+      expect(own.y).toBeGreaterThan(player.y + player.height - 60);
+      expect(own.height).toBeGreaterThanOrEqual(44);
+      await open.click();
+      await arrived(page);
+      await expect(frame).toBeInViewport({ ratio: 1 });
+      await expect(button('Close music player')).toBeInViewport({ ratio: 1 });
+      const box = (await card.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await button('Close music player').click();
+      await expect(open).toBeVisible();
+    });
+  }
 
   test('moves by drag and arrow keys, and cannot leave the screen', async ({ page }) => {
+    await spotify(page);
     await page.goto('/');
     const { card, button } = parts(page);
     await arrived(page);
@@ -1722,6 +1849,14 @@ test.describe('music card', () => {
       await drag(x, y);
       expect(await inside()).toBe(true);
     }
+    // At the bottom of the screen the player needs room, and the grip still works above it.
+    await drag(3000, 3000);
+    await button('Play music').click();
+    await expect(card.locator('iframe')).toBeVisible();
+    expect(await inside()).toBe(true);
+    await drag(-200, -200);
+    expect(await inside()).toBe(true);
+    await expect.poll(() => state(page)).toMatchObject({ position: 148_000, playing: true });
     // Where the visitor put it, it stays, even over the lift.
     await page.locator('#work').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
     expect(await inside()).toBe(true);
@@ -1732,10 +1867,14 @@ test.describe('music card', () => {
   });
 
   test('comes back up under the mouse and for the keyboard, but not after a mouse press', async ({ page }) => {
+    await spotify(page);
     await page.goto('/');
     const { card, button } = parts(page);
     await arrived(page);
-    await button('Next song').click();
+    await button('Play music').click();
+    await expect(card.locator('iframe')).toBeVisible();
+    // A press inside Spotify's player must not hold the card up either.
+    await card.frameLocator('iframe').getByRole('button').click();
     await page.mouse.move(300, 300);
     const top = async () => (await card.boundingBox())!.y;
     const up = await top();
@@ -1745,28 +1884,34 @@ test.describe('music card', () => {
     await expect.poll(top).toBeCloseTo(up, 0);
     await page.mouse.move(300, 300);
     await expect.poll(top).toBeGreaterThan(up + 80);
-    await button('Previous song').press('Shift+Tab');
+    // Into Spotify's player, and out of it to the close button.
+    await button('Move the music player. Drag it, or use the arrow keys.').press('Tab');
+    await expect(card.locator('iframe')).toBeFocused();
+    await expect.poll(top).toBeCloseTo(up, 0);
+    await button('Close music player').press('Shift+Tab');
     await expect.poll(top).toBeCloseTo(up, 0);
   });
 
-  test('works with motion off, without moving bars', async ({ page }) => {
-    await listen(page);
+  test('works with motion off', async ({ page }) => {
+    await spotify(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    const { card, button, now } = parts(page);
-    await button('Play music').click();
-    await expect(now).toHaveText('0:01', { timeout: 8000 });
-    await expect(card.locator('.wave i').first()).toHaveCSS('animation-name', 'none');
+    await parts(page).button('Play music').click();
+    await expect.poll(() => state(page)).toMatchObject({ position: 148_000, playing: true });
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 
   for (const [width, height] of [[390, 844], [861, 900], [1024, 768], [1366, 768], [1440, 900]]) {
     test(`never covers a button that matters at ${width} x ${height}`, async ({ page }) => {
       // Motion off, so the card is in its place at once.
+      await spotify(page);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width, height });
       await page.goto('/');
+      // Playing, when the card is at its tallest.
       if (width === 390) await page.locator('#play-music').click();
+      else await parts(page).button('Play music').click();
+      await expect(parts(page).frame).toBeVisible();
       await page.mouse.move(5, 5);
       const covered = await page.evaluate(async () => {
         (document.activeElement as HTMLElement).blur();
@@ -1819,13 +1964,23 @@ test.describe('accessibility', () => {
 
   for (const width of [390, 1440]) {
     test(`axe finds nothing with a place card or the music card open at ${width}px`, async ({ page }) => {
+      await spotify(page);
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
-      if (width === 390) await page.locator('#play-music').click();
-      await expect(page.locator('.music')).toBeVisible();
-      expect(await problems(page)).toEqual([]);
+      const card = page.getByRole('dialog', { name: 'Melaka' });
       await page.locator(width === 390 ? '.cities button' : '.pin').nth(1).click();
-      await expect(page.getByRole('dialog', { name: 'Melaka' })).toBeVisible();
+      await expect(card).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(card).toBeHidden();
+      // Before play and after it. On a phone the card opens playing.
+      if (width === 390) await page.locator('#play-music').click();
+      else {
+        await expect(page.locator('.music')).toBeVisible();
+        expect(await problems(page)).toEqual([]);
+        await page.locator('.music .play').click();
+      }
+      await expect(page.locator('.music iframe')).toBeVisible();
       expect(await problems(page)).toEqual([]);
     });
   }

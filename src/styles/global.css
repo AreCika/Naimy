@@ -1,16 +1,21 @@
 @import "tailwindcss";
-@import "@fontsource-variable/dm-sans";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/dosis";
+@import "@fontsource/vt323";
 
 @theme static {
-  --color-paper: #f7f7f7;
-  --color-ink: #161616;
-  --color-grey: #4b4b4b;
-  --color-rule: #5f5f5f;
+  --color-metal: #aaa8a2;
+  --color-paper: #e2e2df;
+  --color-ink: #0d0d0d;
+  --color-red: #c9211a;
+  --color-glow: #ffdf9b;
+  --color-rule: #0006;
   --color-blue: #2626b0;
-  --font-heading: "DM Sans Variable", sans-serif;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
+  --font-lcd: "VT323", ui-monospace, monospace;
+  --font-pill: "Dosis Variable", var(--font-sans);
+  --ease-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --spacing-gut: clamp(20px, 4vw, 64px);
 }
 
 /* Base.astro skips this when motion is off. */
@@ -30,26 +35,37 @@
   html {
     color-scheme: light;
     scrollbar-gutter: stable;
-    background: var(--color-paper);
+    scroll-padding-top: 64px;
+    background: var(--color-metal);
   }
   body {
     color: var(--color-ink);
-    font: 400 16px/1.4 var(--font-sans);
+    font: 400 17px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: url("../assets/bg-wide.webp") center / cover;
+    background: url("../assets/metal/metal.webp") center / 100% 100%;
   }
-  @media (orientation: portrait) {
-    body::before {
-      background-image: url("../assets/bg-tall.webp");
+  button {
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    html {
+      cursor: url("../assets/metal/cursor.png") 12 4, auto;
+      cursor: image-set(url("../assets/metal/cursor.png") 1x, url("../assets/metal/cursor-2x.png") 2x) 12 4, auto;
+    }
+    a,
+    button {
+      cursor: url("../assets/metal/cursor-on.png") 12 4, pointer;
+      cursor: image-set(url("../assets/metal/cursor-on.png") 1x, url("../assets/metal/cursor-on-2x.png") 2x) 12 4, pointer;
     }
   }
   :focus-visible {
-    outline: 3px solid var(--color-blue);
+    outline: 3px solid var(--color-ink);
     outline-offset: 4px;
   }
   .motion {
@@ -58,13 +74,14 @@
   html:not(.motion) *,
   html:not(.motion) *::before,
   html:not(.motion) *::after {
+    animation: none !important;
     transition: none !important;
   }
 }
 
 @layer components {
   /* Hidden for a moment before motion.ts brings them in. */
-  .waiting :is(.title, .lede, .glyph img, article a, .portrait-frame, .opening-screen span) {
+  .waiting :is(.title, .lede, .glyph img, article a, .portrait-frame) {
     opacity: 0;
   }
   /* Headline letters, made by motion.ts. */
@@ -79,9 +96,6 @@
   }
   .motion .letter {
     font-weight: var(--weight);
-  }
-  [data-pull] {
-    transition: translate 0.35s var(--ease-soft);
   }
   /* A picture that wipes open, and may move inside its edges. */
   .frame,
@@ -98,13 +112,12 @@
     object-fit: cover;
   }
   .title {
-    font: 500 58px/1 var(--font-heading);
-    letter-spacing: -0.03em;
+    font: 600 58px/1 var(--font-sans);
+    letter-spacing: -0.025em;
   }
   .lede {
-    font: 300 29px/1.28 var(--font-heading);
+    font: 400 29px/1.28 var(--font-sans);
     letter-spacing: -0.01em;
-    color: var(--color-grey);
     text-wrap: pretty;
   }
   @media (max-width: 860px) {
@@ -125,7 +138,6 @@
     min-height: 44px;
     padding: 12px 0;
     font-weight: 500;
-    cursor: pointer;
   }
   .text-link::after {
     content: "";
@@ -136,16 +148,6 @@
   }
   .text-link:hover::after {
     opacity: 0;
-  }
-  /* Grey picture that turns to colour on hover, on focus, or mid-screen. */
-  .tone {
-    filter: grayscale(1);
-    transition: filter 0.7s var(--ease-soft);
-  }
-  .tone:hover,
-  :is(a, button):is(:hover, :focus-visible) .tone,
-  .lit .tone {
-    filter: none;
   }
 }
 

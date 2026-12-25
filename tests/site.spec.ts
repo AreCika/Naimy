@@ -61,14 +61,13 @@ for (const width of [390, 768, 1440]) {
       });
     }
 
-    test('header hides on scroll down and returns on scroll up', async ({ page }) => {
+    test('header stays in place on scroll', async ({ page }) => {
       await page.goto('/');
-      const logo = page.locator('header .logo');
       await page.mouse.move(200, 400);
       await page.mouse.wheel(0, 1200);
-      await expect(logo).not.toBeInViewport();
-      await page.mouse.wheel(0, -200);
-      await expect(logo).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500);
+      expect((await page.locator('header').boundingBox())!.y).toBe(0);
+      await expect(page.locator('header .brand')).toBeInViewport();
     });
   });
 }
@@ -104,16 +103,40 @@ test.describe('phone menu', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('fills the screen when opened part way down the page', async ({ page }) => {
+  test('shows every link when opened part way down the page', async ({ page }) => {
     await page.goto('/');
     await page.mouse.move(200, 400);
     await page.mouse.wheel(0, 1200);
-    await expect(page.locator('header .logo')).not.toBeInViewport();
-    await page.mouse.wheel(0, -200);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500);
     await page.locator('#menu-button').click();
-    const box = (await page.locator('#menu').boundingBox())!;
-    expect(box.y).toBe(0);
-    expect(box.height).toBe(844);
+    for (const item of await page.locator('#menu :is(a, button)').all()) await expect(item).toBeInViewport({ ratio: 1 });
+  });
+
+  test('closes when Work leads down this page, and on a press outside', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.locator('#menu');
+    await page.locator('#menu-button').click();
+    await menu.getByRole('link', { name: 'Work' }).click();
+    await expect(menu).toBeHidden();
+    await expect(page.locator('#work')).toBeInViewport();
+    await page.locator('#menu-button').click();
+    await expect(menu).toBeVisible();
+    await page.mouse.click(200, 800);
+    await expect(menu).toBeHidden();
+  });
+
+  test('stays hidden while the page loads', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as any).seen = false;
+      requestAnimationFrame(function look() {
+        const menu = document.querySelector('#menu');
+        if (menu && getComputedStyle(menu).visibility === 'visible') (window as any).seen = true;
+        requestAnimationFrame(look);
+      });
+    });
+    await page.goto('/about/');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).seen)).toBe(false);
   });
 
   test('follows a link', async ({ page }) => {
@@ -180,7 +203,7 @@ test('every internal link returns 200', async ({ page, request }) => {
     }
   }
   const rows = ['/#buybye', '/#urban', '/#firebender', '/#laptop-box'];
-  expect([...links].sort()).toEqual([...pages, ...rows, '/naimy-resume.pdf'].sort());
+  expect([...links].sort()).toEqual([...pages, ...rows, '/#work', '/naimy-resume.pdf'].sort());
   for (const href of links) expect((await request.get(href)).status(), href).toBe(200);
 });
 
@@ -240,14 +263,15 @@ test.describe('case studies', () => {
       await strip.scrollIntoViewIfNeeded();
       const atEdge = () =>
         strip.evaluate((el) => [...el.children].findIndex((p) => Math.abs((p as HTMLElement).offsetLeft - el.scrollLeft) < 2));
-      const peeking = await strip.evaluate((el) =>
+      const peeking = () => strip.evaluate((el) =>
         [...el.children].some((p) => {
           const { left, right } = p.getBoundingClientRect();
           const edge = el.getBoundingClientRect().right;
           return left < edge - 12 && right > edge;
         }),
       );
-      expect(peeking).toBe(true);
+      // The pages slide in first.
+      await expect.poll(peeking).toBe(true);
       for (const [name, index] of [['Next page', 1], ['Next page', 2], ['Previous page', 1], ['Previous page', 0]] as const) {
         await page.getByRole('button', { name }).click();
         await expect.poll(atEdge).toBe(index);
@@ -266,7 +290,7 @@ test.describe('case studies', () => {
   for (const path of ['/', '/work/firebender/', '/work/laptop-box/']) {
     test(`videos on ${path} play only while on screen`, async ({ page }) => {
       await page.goto(path);
-      for (const video of await page.locator('video').all()) {
+      for (const video of await page.locator('video').filter({ visible: true }).all()) {
         await video.scrollIntoViewIfNeeded();
         await expect(video).toHaveJSProperty('paused', false);
         await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
@@ -278,7 +302,7 @@ test.describe('case studies', () => {
     test(`videos on ${path} stay on the poster with reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(path);
-      for (const video of await page.locator('video').all()) {
+      for (const video of await page.locator('video').filter({ visible: true }).all()) {
         await video.scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         await expect(video).toHaveJSProperty('paused', true);
@@ -594,46 +618,6 @@ test('the notes button stays behind the phone menu and the dialog', async ({ pag
   expect(await covered()).toBe(true);
 });
 
-for (const width of [390, 768, 1440]) {
-  test(`the headline gets bolder near the mouse without wrapping differently at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    // Starts with motion off, so the headline is measured whole and never while its letters rise.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    const title = page.getByRole('heading', { level: 1, name: 'Hello, I’m Naimy Faqihah.', exact: true });
-    const before = (await title.boundingBox())!;
-    const lines = () =>
-      title.evaluate((h1) => {
-        const tops = new Map<number, string>();
-        const walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT);
-        const range = document.createRange();
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          [...node.textContent!].forEach((letter, i) => {
-            if (letter === ' ') return;
-            range.setStart(node!, i);
-            range.setEnd(node!, i + 1);
-            const top = Math.round(range.getBoundingClientRect().top / 10);
-            tops.set(top, (tops.get(top) ?? '') + letter);
-          });
-        }
-        return [...tops.values()];
-      });
-    const wrapped = await lines();
-    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
-    for (const part of [0.1, 0.5, 0.9]) {
-      await page.mouse.move(before.x + before.width * part, before.y + before.height / 2);
-      expect(await lines()).toEqual(wrapped);
-      const now = (await title.boundingBox())!;
-      for (const side of ['x', 'y', 'width', 'height'] as const) expect(now[side]).toBeCloseTo(before[side], 0);
-    }
-    await expect(title).toBeVisible();
-    const weights = () => page.locator('.letter').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).fontWeight)));
-    expect(Math.max(...(await weights()))).toBeGreaterThan(600);
-    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
-    expect(Math.max(...(await weights()))).toBe(500);
-  });
-}
-
 test('all text shows without JavaScript, and the switches do not', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -652,10 +636,10 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
 
 test.describe('animations', () => {
   // Everything in the page that is see-through or cut off, apart from parts that are meant to be.
-  const hidden = (page: Page, inside = '.wrap') =>
+  const hidden = (page: Page, inside = ':is(main, footer)') =>
     page.evaluate((inside) =>
       [...document.querySelectorAll(`${inside} *`)]
-        .filter((el) => el.getClientRects().length && !el.matches('input, .wire, .peek, .word, [role=status], [role=status] *'))
+        .filter((el) => el.getClientRects().length && !el.matches('input, .wire, .peek, .word, .sr-only, [role=status], [role=status] *'))
         .filter((el) => {
           const { opacity, clipPath } = getComputedStyle(el);
           return Number(opacity) < 1 || /[1-9]/.test(clipPath);
@@ -667,14 +651,22 @@ test.describe('animations', () => {
   const boxes = (page: Page, selector: string) =>
     page.locator(selector).evaluateAll((all) => all.map((el) => JSON.stringify([el.tagName, el.getBoundingClientRect(), getComputedStyle(el).opacity])));
 
-  // The header steps aside on scroll whether motion is on or off.
-  const still = 'body *:not(header, header *)';
+  const still = 'body *';
 
-  for (const width of [360, 390, 768, 1440]) {
+  for (const width of [320, 360, 390, 768, 861, 1024, 1440]) {
     for (const path of pages) {
       test(`${path} ends fully visible at ${width}px and never scrolls sideways`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(path);
+        // The header is fixed, so it cannot make the page scroll, but it could still be cut off or overlap.
+        const parts = await page.locator('header > :not(#menu), #menu :is(a, button)').filter({ visible: true }).all();
+        let right = 0;
+        for (const part of parts) {
+          const box = (await part.boundingBox())!;
+          expect(box.x).toBeGreaterThanOrEqual(right);
+          right = box.x + box.width;
+        }
+        expect(right).toBeLessThanOrEqual(width);
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
         for (let y = 0; y <= height; y += 600) {
           await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
@@ -691,7 +683,6 @@ test.describe('animations', () => {
     test(`nothing moves on ${path} with motion off`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(path);
-      await expect(page.locator('.opening-screen, #progress').filter({ visible: true })).toHaveCount(0);
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let y = 0; y <= height; y += 700) {
         await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
@@ -718,38 +709,19 @@ test.describe('animations', () => {
     }
   });
 
-  test('the opening screen shows once and does not block a click', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'commit' });
-    const opening = page.locator('.opening-screen');
-    await expect(opening).toBeVisible();
-    const about = (await page.locator('header').getByRole('link', { name: 'About' }).boundingBox())!;
-    await page.mouse.click(about.x + 5, about.y + 5);
-    await expect(page).toHaveURL('/about/');
-    await expect(opening).toBeHidden();
-    await page.goto('/');
-    await expect(opening).toBeHidden();
-  });
-
-  test('the opening screen goes away by itself', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('.opening-screen')).toBeHidden();
-  });
-
   test('all text shows when the scripts fail to load', async ({ page }) => {
     await page.route('**/*.js', (route) => route.abort());
     await page.goto('/');
-    await expect(page.locator('.opening-screen')).toBeHidden();
-    expect(await hidden(page)).toEqual([]);
+    await expect.poll(() => hidden(page)).toEqual([]);
   });
 
   test('no circle follows the mouse over a project picture', async ({ page }) => {
     await page.goto('/');
     const picture = page.locator('#urban .frame');
     await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => hidden(page)).not.toContain('P.lede');
     await page.waitForTimeout(2500);
     const box = (await picture.boundingBox())!;
-    const loose = 'body *:not(h1 *, .skills *, .down *, .glyph *)';
+    const loose = 'body *:not(.time *, .skills *)';
     await page.mouse.move(box.x + 40, box.y + 40);
     await page.waitForTimeout(400);
     const before = await boxes(page, loose);
@@ -852,6 +824,190 @@ test.describe('animations', () => {
     await page.locator('.next').hover();
     await expect(page.locator('.peek')).toHaveCSS('clip-path', 'inset(0px)');
   });
+});
+
+test.describe('player', () => {
+  const titles = ['BuyBye', 'Urban Modest Chic', 'The Firebender', 'ITG Laptop Box'];
+  const slugs = ['buybye', 'urban', 'firebender', 'laptop-box'];
+  const parts = (page: Page) => {
+    const player = page.getByRole('group', { name: 'Project player' });
+    return {
+      player,
+      title: player.locator('.names strong'),
+      state: player.locator('.state'),
+      key: (name: string | RegExp) => player.locator('.key').and(page.getByLabel(name)),
+      // How far the line under the picture has come, in ms.
+      line: () => player.locator('.track i').evaluate((el) => Number(el.getAnimations()[0]?.currentTime ?? 0)),
+    };
+  };
+  const stopped = async (line: () => Promise<number>) => {
+    const at = await line();
+    await expect.poll(line, { timeout: 600, intervals: [500] }).toBe(at);
+  };
+
+  for (const how of ['mouse', 'keyboard']) {
+    test(`every button works by ${how}`, async ({ page }) => {
+      await page.goto('/');
+      const { title, state, key, player } = parts(page);
+      const use = async (name: string | RegExp) => {
+        if (how === 'mouse') return key(name).click();
+        await key(name).focus();
+        await page.keyboard.press('Enter');
+      };
+      for (const i of [1, 2, 3, 0]) {
+        await use('Next project');
+        await expect(title).toHaveText(titles[i]);
+        await expect(player.locator('.count')).toHaveText(`${i + 1} of 4`);
+        await expect(player.locator('.slide:visible')).toHaveCount(1);
+      }
+      await use('Previous project');
+      await expect(title).toHaveText(titles[3]);
+      await use('Pause the slideshow');
+      await expect(state).toHaveText('Pause');
+      await use('Play the slideshow');
+      await expect(state).toHaveText('Play');
+      await use('Go to all work');
+      await expect(page).toHaveURL('/#work');
+      await expect(page.locator('#work')).toBeInViewport();
+      for (const [i, slug] of slugs.entries()) {
+        await page.goto('/');
+        for (let n = 0; n < i; n++) await use('Next project');
+        await use(`Open ${titles[i]}`);
+        await expect(page).toHaveURL(`/work/${slug}/`);
+      }
+    });
+  }
+
+  test('moves on after 6 seconds', async ({ page }) => {
+    await page.goto('/');
+    const { title, player } = parts(page);
+    expect(await player.locator('.track i').evaluate((el) => el.getAnimations()[0].effect!.getComputedTiming().duration)).toBe(6000);
+    await expect(title).toHaveText(titles[1], { timeout: 9000 });
+    await expect(title).toHaveText(titles[2], { timeout: 9000 });
+  });
+
+  test('stops when paused, off screen, and when motion is off', async ({ page }) => {
+    await page.goto('/');
+    const { title, state, key, player, line } = parts(page);
+    const moving = () => expect.poll(async () => { const at = await line(); await page.waitForTimeout(100); return (await line()) > at; }).toBe(true);
+    await moving();
+
+    await key('Pause the slideshow').click();
+    await stopped(line);
+    await key('Play the slideshow').click();
+    await moving();
+
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await expect(player).not.toBeInViewport();
+    await page.waitForTimeout(100);
+    await stopped(line);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await moving();
+
+    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
+    await expect(state).toHaveText('Pause');
+    await expect(key('Play the slideshow')).toBeDisabled();
+    await stopped(line);
+    // The visitor can still change it.
+    await key('Next project').click();
+    await expect(title).toHaveText(titles[1]);
+    await stopped(line);
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  });
+
+  test('its video plays, and stops when the player is paused or motion is off', async ({ page }) => {
+    await page.goto('/');
+    const { key, player } = parts(page);
+    await key('Next project').click();
+    await key('Next project').click();
+    const video = player.locator('video:visible');
+    await expect(video).toHaveJSProperty('paused', false);
+    await key('Pause the slideshow').click();
+    await expect(video).toHaveJSProperty('paused', true);
+    await key('Play the slideshow').click();
+    await expect(video).toHaveJSProperty('paused', false);
+    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
+    await expect(video).toHaveJSProperty('paused', true);
+
+    // Never started with motion off, so it shows its first picture.
+    await page.reload();
+    await key('Previous project').click();
+    await page.waitForTimeout(300);
+    await expect(video).toHaveJSProperty('paused', true);
+    await expect(video).toHaveJSProperty('currentTime', 0);
+  });
+});
+
+test.describe('header', () => {
+  test('the timer runs and the battery drains with the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    for (const path of pages) {
+      await page.goto(path);
+      const time = page.locator('.time span');
+      const charge = () => page.locator('.battery b').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+      await expect(time).toHaveText('00:00:00');
+      expect(await charge()).toBe(1);
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await expect(time).toHaveText('00:03:00');
+      expect(await charge()).toBeCloseTo(0.15, 2);
+    }
+  });
+
+  test('marks Work on the home page and on case studies', async ({ page }) => {
+    for (const [path, value] of [['/', 'page'], ['/work/urban/', 'true']]) {
+      await page.goto(path);
+      const current = page.locator('#menu [aria-current]');
+      await expect(current).toHaveText('Work');
+      await expect(current).toHaveAttribute('aria-current', value);
+    }
+  });
+
+  for (const width of [390, 1440]) {
+    test(`sound starts off and clicks on buttons once on at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript(() => {
+        (window as any).clicks = 0;
+        // Playwright's WebKit for Windows has no Web Audio, so it gets a silent stand-in.
+        if (!('AudioContext' in window)) {
+          const level = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+          (window as any).AudioContext = class {
+            currentTime = 0;
+            resume() {}
+            createGain = () => ({ gain: level, connect() {} });
+            createOscillator = () => ({ frequency: {}, connect: (to: unknown) => to, start: () => (window as any).clicks++, stop() {} });
+          };
+          return;
+        }
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (when) {
+          (window as any).clicks++;
+          start.call(this, when);
+        };
+      });
+      await page.goto('/');
+      const clicks = () => page.evaluate(() => (window as any).clicks);
+      const next = page.getByRole('button', { name: 'Next project' });
+      const sound = page.locator('#sound-button');
+      const press = async () => {
+        if (width === 390) await page.locator('#menu-button').click();
+        await sound.click();
+        if (width === 390) await page.keyboard.press('Escape');
+      };
+      await expect(sound).toHaveText('Sound off');
+      await next.click();
+      expect(await clicks()).toBe(0);
+      await press();
+      await expect(sound).toHaveText('Sound on');
+      expect(await clicks()).toBe(1);
+      await next.click();
+      expect(await clicks()).toBe(2);
+      await press();
+      await expect(sound).toHaveText('Sound off');
+      const before = await clicks();
+      await next.click();
+      expect(await clicks()).toBe(before);
+    });
+  }
 });
 
 test.describe('accessibility', () => {

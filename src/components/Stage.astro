@@ -25,7 +25,7 @@ const glyphs = [
   {glyphs.map(({ src, name, left, top, height }, i) => (
     <button
       type="button"
-      class="glyph tone"
+      class="glyph"
       aria-describedby="stage-help"
       style={`--left:${left}%;--top:${top}%;--height:${height}px;--ratio:${src.width / src.height}`}
     >
@@ -116,7 +116,7 @@ const glyphs = [
         stop();
         const [fromX, fromY] = [x, y];
         if (still()) moveTo(0, 0);
-        else slide = animate(1, 0, { duration: 0.5, ease: [0.2, 0.7, 0.2, 1], onUpdate: (k) => moveTo(fromX * k, fromY * k) });
+        else slide = animate(1, 0, { duration: 0.5, ease: [0.2, 0.9, 0.25, 1], onUpdate: (k) => moveTo(fromX * k, fromY * k) });
       },
     };
   });
@@ -151,7 +151,6 @@ const glyphs = [
   .glyph:focus-visible,
   .glyph:active {
     z-index: 1;
-    filter: none;
   }
   .glyph:active {
     cursor: grabbing;
@@ -171,7 +170,6 @@ const glyphs = [
     margin-top: 14px;
   }
   span {
-    color: var(--color-grey);
   }
   @media (max-width: 860px) {
     .stage {

@@ -1,0 +1,261 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Video from './Video.astro';
+import firebender from '../assets/fb-title.mp4';
+import laptopBox from '../assets/bx-3d.mp4';
+import body from '../assets/metal/player.webp';
+
+interface Props {
+  projects: CollectionEntry<'projects'>[];
+}
+const { projects } = Astro.props;
+const videos: Record<string, string> = { firebender, 'laptop-box': laptopBox };
+const first = projects[0];
+---
+<div class="player" role="group" aria-label="Project player">
+  <img src={body.src} width={body.width} height={body.height} alt="Silver music player with chrome earphones" loading="lazy" />
+  <div class="screen">
+    <div>
+      {projects.map(({ id, data: { title, tag, screen, screenAlt } }, i) => (
+        <div class="slide" data-href={`/work/${id}/`} data-title={title} data-tag={tag} hidden={i > 0}>
+          {videos[id] ? (
+            <>
+              <i style={`background-image: url(${screen.src})`}></i>
+              <Video src={videos[id]} poster={screen.src} width={screen.width} height={screen.height} aria-label={screenAlt} />
+            </>
+          ) : (
+            <Image src={screen} alt={screenAlt} widths={[260, 520]} sizes="230px" />
+          )}
+        </div>
+      ))}
+    </div>
+    <div class="top"><span class="count">1 of {projects.length}</span><span class="state">Play</span></div>
+    <div class="about">
+      <div class="names"><strong>{first.data.title}</strong><span>{first.data.tag}</span></div>
+      <div class="track"><i></i></div>
+    </div>
+  </div>
+  <a class="key menu" href="#work" aria-label="Go to all work"></a>
+  <button type="button" class="key previous" aria-label="Previous project"></button>
+  <button type="button" class="key next" aria-label="Next project"></button>
+  <button type="button" class="key play" aria-label="Pause the slideshow"></button>
+  <a class="key open" href={`/work/${first.id}/`} aria-label={`Open ${first.data.title}`}></a>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const player = document.querySelector<HTMLElement>('.player')!;
+  const find = <T extends HTMLElement>(selector: string) => player.querySelector<T>(selector)!;
+  const slides = [...player.querySelectorAll<HTMLElement>('.slide')];
+  const names = find('.names');
+  const play = find('.play');
+  const open = find<HTMLAnchorElement>('.open');
+  let at = 0;
+  let playing = true;
+  let onScreen = false;
+
+  // The line under the picture is also the clock: when it is full, the next project shows.
+  const line = find('.track i').animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, 6000);
+  line.onfinish = () => show(1);
+
+  function update() {
+    const motion = root.classList.contains('motion');
+    const on = playing && motion;
+    find('.state').textContent = on ? 'Play' : 'Pause';
+    // Not "disabled", which would take it out of the Tab order.
+    play.setAttribute('aria-disabled', String(!motion));
+    play.setAttribute('aria-label', on ? 'Pause the slideshow' : 'Play the slideshow');
+    // Read out only the changes the visitor makes.
+    names.setAttribute('aria-live', on ? 'off' : 'polite');
+    // Video.astro stops the videos inside.
+    player.toggleAttribute('data-held', !on);
+    if (!motion) line.cancel();
+    else if (on && onScreen && !document.hidden) line.play();
+    else line.pause();
+  }
+  function show(step: number) {
+    slides[at].hidden = true;
+    at = (at + step + slides.length) % slides.length;
+    slides[at].hidden = false;
+    const { href, title, tag } = slides[at].dataset;
+    find('.count').textContent = `${at + 1} of ${slides.length}`;
+    names.querySelector('strong')!.textContent = title!;
+    names.querySelector('span')!.textContent = tag!;
+    open.href = href!;
+    open.setAttribute('aria-label', `Open ${title}`);
+    line.currentTime = 0;
+    update();
+  }
+
+  find('.previous').addEventListener('click', () => show(-1));
+  find('.next').addEventListener('click', () => show(1));
+  play.addEventListener('click', () => {
+    if (play.ariaDisabled === 'true') return;
+    playing = !playing;
+    update();
+  });
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    update();
+  }).observe(player);
+  new MutationObserver(update).observe(root, { attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', update);
+  update();
+</script>
+
+<style>
+  .player {
+    position: relative;
+    width: min(46vw, (100svh - 60px) * 0.853, 700px);
+    mask: linear-gradient(#000 92%, transparent);
+    filter: drop-shadow(-6px 10px 7px #0006);
+  }
+  .player > img {
+    width: 100%;
+    height: auto;
+  }
+  .screen {
+    position: absolute;
+    left: 33.9%;
+    top: 9.4%;
+    width: 32.2%;
+    height: 36.6%;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #080808;
+    color: #fff;
+    text-shadow: none;
+    text-transform: uppercase;
+    container-type: inline-size;
+  }
+  .screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(118deg, #fff3 0, #fff1 28%, transparent 29%);
+    pointer-events: none;
+  }
+  .slide,
+  .slide > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .slide {
+    overflow: hidden;
+    animation: fade 0.35s both;
+  }
+  .slide img {
+    object-fit: cover;
+  }
+  /* A wide video sits whole on a soft copy of itself. */
+  .slide video {
+    object-fit: contain;
+  }
+  .slide i {
+    background: center / cover;
+    filter: blur(18px) brightness(0.5);
+    scale: 1.25;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    padding: 4cqw 5cqw 12cqw;
+    background: linear-gradient(#000c, transparent);
+    font: max(1rem, 9cqw) / 1 var(--font-lcd);
+  }
+  .about {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 24cqw 5cqw 5cqw;
+    background: linear-gradient(transparent, #000e 55%);
+  }
+  .names {
+    display: grid;
+    gap: 1px;
+  }
+  .names strong {
+    font-size: max(0.875rem, 8.4cqw);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .names span {
+    font-size: max(0.75rem, 6cqw);
+    line-height: 1.25;
+  }
+  .track {
+    height: 3px;
+    margin-top: 7px;
+    border-radius: 2px;
+    background: #fff5;
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    background: #fff;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  /* The buttons are drawn in the picture. These sit on top of them. */
+  .key {
+    position: absolute;
+    left: 50%;
+    top: 63.7%;
+    width: 12%;
+    min-width: 44px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+  }
+  .key:active {
+    background: #fff3;
+  }
+  .key:focus-visible {
+    outline-color: #fff;
+    outline-offset: -3px;
+  }
+  .open:focus-visible {
+    outline-color: var(--color-ink);
+  }
+  .menu {
+    top: 54.6%;
+  }
+  .previous {
+    left: 39.6%;
+  }
+  .next {
+    left: 60.4%;
+  }
+  .play {
+    top: 72.8%;
+  }
+  :global(html:not(.js)) button {
+    display: none;
+  }
+  :global(.entering) .player {
+    animation: drop 0.8s var(--ease-soft) both;
+  }
+  :global(.entering) .screen > * {
+    animation: fade 0.35s 0.75s both;
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 46px;
+    }
+  }
+  @media (max-width: 860px) {
+    .player {
+      width: min(460px, 114vw);
+    }
+  }
+</style>

@@ -1,7 +1,7 @@
 import { animate, inView, scroll, stagger, type AnimationPlaybackControls } from 'motion';
 
 const root = document.documentElement;
-const ease = [0.2, 0.7, 0.2, 1] as const;
+const ease = [0.2, 0.9, 0.25, 1] as const;
 // Written as transform, not y, so the browser can run it while the page is still busy loading.
 const rise = ['translateY(130%)', 'translateY(0%)'];
 const all = <T extends HTMLElement>(selector: string, from: ParentNode = document) => [...from.querySelectorAll<T>(selector)];
@@ -18,10 +18,9 @@ function finishable<T extends AnimationPlaybackControls>(animation: T) {
 // Holds an animation at its first frame until the trigger scrolls into view.
 // The large top margin counts what was skipped past, for example with the End key.
 const margin = '100000px 0px -8% 0px';
-let views: (() => void)[] = [];
 function onView(trigger: Element, ...[targets, keyframes, options]: Parameters<typeof animate>) {
   const animation = finishable(animate(targets, keyframes, { ease, ...options, autoplay: false }));
-  views.push(() => stops.push(inView(trigger, () => animation.play(), { margin })));
+  stops.push(inView(trigger, () => animation.play(), { margin }));
   return animation;
 }
 
@@ -85,32 +84,20 @@ function splitWords(paragraph: HTMLElement) {
   return words;
 }
 
-const title = document.querySelector<HTMLElement>('h1')!;
-const canSplit = !title.querySelector('a');
+const title = document.querySelector<HTMLElement>('.title');
 const stage = document.querySelector<HTMLElement>('.stage');
 let drops: AnimationPlaybackControls[] = [];
 
-function openingScreen() {
-  const screen = document.querySelector<HTMLElement>('.opening-screen')!;
-  finishable(animate(all('span', screen), { transform: rise, '--weight': [100, 500] }, { ease, duration: 0.7, delay: stagger(0.09) }));
-  finishable(animate(screen, { transform: ['translateY(0%)', 'translateY(-101%)'] }, { ease: [0.75, 0, 0.2, 1], duration: 0.7, delay: 0.95 })).then(() =>
-    root.classList.remove('opening'),
-  );
-}
-
 function entrances() {
-  const wait = root.classList.contains('opening') ? 1.15 : 0;
-  if (wait) openingScreen();
-
-  if (canSplit) {
+  if (title && !title.querySelector('a')) {
     splitLetters(title);
     const letters = all('.letter', title);
     finishable(
-      animate(letters, { transform: rise, '--weight': [100, 500] }, { ease, duration: 0.85, delay: stagger(0.032, { startDelay: wait }) }),
+      animate(letters, { transform: rise, '--weight': [400, 600] }, { ease, duration: 0.85, delay: stagger(0.032) }),
     );
-  } else finishable(animate(title, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9, delay: wait }));
+  } else if (title) finishable(animate(title, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9 }));
   const ledes = all('.lede');
-  if (ledes.length) finishable(animate(ledes, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9, delay: wait + 0.45 }));
+  if (ledes.length) finishable(animate(ledes, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9, delay: 0.45 }));
 
   const wipe = { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'] };
   const wiping = { duration: 1.1, ease: [0.7, 0, 0.15, 1] as const };
@@ -139,11 +126,7 @@ function entrances() {
   }
   all('dd').forEach(countUp);
   all('.phone').forEach(showSlider);
-  if (stage) drops = dropCharacters(stage, wait + 0.25);
-
-  // Nothing scrolls into view behind the opening screen.
-  const ready = setTimeout(() => views.forEach((watch) => watch()), wait * 1000);
-  stops.push(() => clearTimeout(ready));
+  if (stage) drops = dropCharacters(stage, 0.25);
 }
 
 function countUp(fact: HTMLElement) {
@@ -220,9 +203,6 @@ function dropCharacters(stage: HTMLElement, delay: number) {
 
 // Endless and scroll-linked movement, started again each time motion is switched on.
 function loops() {
-  const progress = document.querySelector('#progress')!;
-  stops.push(scroll(animate(progress, { scaleX: [0, 1] }, { ease: 'linear' })));
-
   for (const frame of all('[data-slow]')) {
     const picture = frame.querySelector('img')!;
     const drift = animate(picture, { scale: [1.12, 1.12], y: ['-4%', '4%'] }, { ease: 'linear' });
@@ -234,9 +214,6 @@ function loops() {
     });
   }
 
-  for (const arrow of all('.down svg')) {
-    stops.push(loop(arrow.parentElement!, animate(arrow, { y: [0, 7, 0] }, { duration: 1.8, ease: 'easeInOut', repeat: Infinity })));
-  }
   all('.skills').forEach(slideSkills);
   if (stage) all('.glyph', stage).forEach(float);
 }
@@ -296,10 +273,6 @@ function float(glyph: HTMLElement, i: number) {
   Promise.resolve(drops[i]?.finished).then(() => !moved && !signal.aborted && begin());
 }
 
-function riseMenu() {
-  finishable(animate(all('#menu li'), { opacity: [0, 1], y: ['60%', '0%'] }, { ease, duration: 0.7, delay: stagger(0.07, { startDelay: 0.05 }) }));
-}
-
 let running = false;
 function start() {
   running = true;
@@ -313,19 +286,15 @@ function stop() {
   running = false;
   stops.forEach((end) => end());
   stops = [];
-  root.classList.remove('waiting', 'opening');
+  root.classList.remove('waiting');
 }
 
-let menuWasOpen = false;
 function update() {
   if (isOn() !== running) (isOn() ? start : stop)();
-  const menuOpen = root.classList.contains('menu-open');
-  if (menuOpen && !menuWasOpen && running) riseMenu();
-  menuWasOpen = menuOpen;
 }
 
 // Asks for layout first, so the fonts are already on their way. Letters are measured in the real font.
-title.getBoundingClientRect();
+title?.getBoundingClientRect();
 document.fonts.ready.then(() => {
   update();
   new MutationObserver(update).observe(root, { attributeFilter: ['class'] });
@@ -333,26 +302,3 @@ document.fonts.ready.then(() => {
   addEventListener('beforeprint', () => running && stop());
   addEventListener('afterprint', update);
 });
-
-// Headline letters near the mouse get bolder.
-addEventListener('pointermove', (e) => {
-  if (location.pathname !== '/' || e.pointerType !== 'mouse' || !isOn()) return;
-  if (!all('.letter', title).length) splitLetters(title);
-  const letters = all('.letter', title);
-  const boxes = letters.map((letter) => letter.getBoundingClientRect());
-  letters.forEach((letter, i) => {
-    const { x, y, width, height } = boxes[i];
-    const distance = Math.hypot(e.clientX - x - width / 2, e.clientY - y - height / 2);
-    letter.style.setProperty('--weight', String(Math.round(500 + 430 * Math.max(0, 1 - distance / 210))));
-  });
-});
-
-// These pull slightly toward the mouse.
-for (const el of all('[data-pull]')) {
-  el.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || !isOn()) return;
-    const { x, y, width, height } = el.getBoundingClientRect();
-    el.style.translate = `${(e.clientX - x - width / 2) * 0.22}px ${(e.clientY - y - height / 2) * 0.3}px`;
-  });
-  el.addEventListener('pointerleave', () => (el.style.translate = ''));
-}

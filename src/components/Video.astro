@@ -19,7 +19,7 @@ interface Props extends HTMLAttributes<'video'> {
     const motion = root.classList.contains('motion');
     videos.forEach((video) => {
       // The poster stays up if the browser refuses to play.
-      if (motion && onScreen.has(video)) video.play().catch(() => {});
+      if (motion && onScreen.has(video) && !video.closest('[data-held]')) video.play().catch(() => {});
       else video.pause();
     });
   }
@@ -28,5 +28,5 @@ interface Props extends HTMLAttributes<'video'> {
     update();
   });
   videos.forEach((video) => observer.observe(video));
-  new MutationObserver(update).observe(root, { attributeFilter: ['class'] });
+  new MutationObserver(update).observe(root, { subtree: true, attributeFilter: ['class', 'data-held'] });
 </script>

@@ -1,30 +1,36 @@
 ---
 const links = [
-  ['/', 'Work'],
+  ['/#work', 'Work'],
   ['/about/', 'About'],
   ['/playground/', 'Playground'],
   ['/contact/', 'Contact'],
 ];
 const path = Astro.url.pathname;
 const current = (href: string) =>
-  path === href ? 'page' : href === '/' && path.startsWith('/work/') ? 'true' : undefined;
+  path === href || (href === '/#work' && path === '/') ? 'page' : href === '/#work' && path.startsWith('/work/') ? 'true' : undefined;
 ---
 <header id="header">
-  <a class="logo" href="/" aria-label="nf. Naimy, home"><span>n</span><span>f</span><span>.</span></a>
+  <a class="brand" href="/">Naimy Faqihah</a>
+  <p class="time" aria-hidden="true"><i></i><span>00:00:00</span></p>
   <button id="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
     <i></i><i></i>
   </button>
-  <nav id="menu" aria-label="Main">
-    <ul>
-      {links.map(([href, label]) => <li><a href={href} aria-current={current(href)}>{label}</a></li>)}
-    </ul>
-  </nav>
+  <div id="menu">
+    <nav aria-label="Main">
+      {links.map(([href, label]) => <a href={href} aria-current={current(href)}>{label}</a>)}
+    </nav>
+    <button id="sound-button" type="button">Sound off</button>
+  </div>
+  <span class="battery" aria-hidden="true"><b></b></span>
 </header>
 
 <script>
+  import '../scripts/sound';
+
   const root = document.documentElement;
   const header = document.querySelector<HTMLElement>('#header')!;
-  const button = document.querySelector<HTMLButtonElement>('#menu-button')!;
+  const button = header.querySelector<HTMLButtonElement>('#menu-button')!;
+  const menu = header.querySelector<HTMLElement>('#menu')!;
   const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer, #notes-button');
   const isOpen = () => root.classList.contains('menu-open');
 
@@ -33,9 +39,20 @@ const current = (href: string) =>
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     behind.forEach((el) => (el.inert = open));
+    // The page behind is switched off, so the open sheet is a dialog.
+    if (open) {
+      menu.setAttribute('role', 'dialog');
+      menu.setAttribute('aria-label', 'Menu');
+    } else {
+      menu.removeAttribute('role');
+      menu.removeAttribute('aria-label');
+    }
   }
 
   button.addEventListener('click', () => setMenu(!isOpen()));
+  // Work can lead to a place on this same page.
+  header.querySelector('nav')!.addEventListener('click', (e) => (e.target as Element).closest('a') && setMenu(false));
+  addEventListener('pointerdown', (e) => isOpen() && !header.contains(e.target as Node) && setMenu(false));
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !isOpen()) return;
     setMenu(false);
@@ -45,182 +62,203 @@ const current = (href: string) =>
   // The browser can restore this page as it was left, so leave it closed.
   addEventListener('pagehide', () => setMenu(false));
 
-  let lastY = scrollY;
+  // Scrolling runs the timer to three minutes and drains the battery.
+  const time = header.querySelector('.time span')!;
+  const charge = header.querySelector<HTMLElement>('.battery b')!;
   function onScroll() {
-    const y = Math.max(0, scrollY);
-    const edge = innerWidth > 860 ? 88 : 10;
-    header.classList.toggle('scrolled', y > edge);
-    if (Math.abs(y - lastY) > 4 || y < edge) {
-      header.classList.toggle('hidden-up', y > lastY && y > edge + 160);
-      lastY = y;
-    }
+    const part = Math.max(0, Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight)));
+    const seconds = Math.round(part * 180);
+    time.textContent = `00:0${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    charge.style.transform = `scaleX(${1 - part * 0.85})`;
+    header.classList.toggle('scrolled', scrollY > 40);
   }
   addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
   onScroll();
 </script>
 
 <style>
   header {
-    position: sticky;
-    top: -88px;
+    position: fixed;
+    inset: 0 0 auto;
     z-index: 6;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding-top: 104px;
-    transition: transform 0.45s var(--ease-soft);
+    gap: clamp(14px, 2.4vw, 34px);
+    min-height: 60px;
+    padding: 0 var(--spacing-gut);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
   header::before {
     content: "";
     position: absolute;
-    inset: 76px calc(50% - 50vw) -8px;
+    inset: 0 0 -22px;
     z-index: -1;
-    background: rgb(247 247 247 / 0.88);
-    backdrop-filter: blur(10px);
-    opacity: 0;
-    transition: opacity 0.3s;
+    background: #dedbd3a6;
+    mask: linear-gradient(#000 60%, transparent);
+    pointer-events: none;
   }
   header.scrolled::before {
-    opacity: 1;
+    backdrop-filter: blur(14px);
   }
-  header.hidden-up {
-    transform: translateY(-90px);
+  a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-transform: inherit;
   }
-  header:has(:focus-visible) {
-    transform: none;
+  a:hover,
+  #sound-button:hover,
+  a[aria-current] {
+    text-decoration: underline;
+    text-underline-offset: 6px;
   }
-  .logo {
-    padding: 8px 0;
-    font: 500 32px/1 var(--font-heading);
-    letter-spacing: -0.02em;
+  .brand {
+    font-weight: 700;
   }
-  .logo span {
-    display: inline-block;
-    transition: transform 0.4s var(--ease-soft);
-  }
-  .logo span:nth-child(2) {
-    transition-delay: 40ms;
-  }
-  .logo span:nth-child(3) {
-    transition-delay: 80ms;
-  }
-  :global(.motion) .logo:hover span {
-    transform: translateY(-5px);
-  }
-  ul {
+  .time {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 34px;
-    font: 500 16px/1 var(--font-heading);
+    align-items: center;
+    font: 1.3rem/1 var(--font-lcd);
   }
-  li a {
+  .time i {
+    width: 9px;
+    height: 9px;
+    margin-right: 0.5em;
+    border-radius: 50%;
+    background: var(--color-red);
+    animation: blink 1.6s steps(2) infinite;
+  }
+  @keyframes blink {
+    to {
+      opacity: 0.25;
+    }
+  }
+  #menu,
+  nav {
+    display: flex;
+    gap: clamp(14px, 2vw, 28px);
+  }
+  #menu {
+    margin-left: auto;
+  }
+  .battery {
     position: relative;
-    display: block;
-    padding: 14px 0;
+    width: 34px;
+    height: 16px;
+    padding: 2px;
+    border: 2px solid;
+    border-radius: 3px;
   }
-  li a:hover::after,
-  li a[aria-current]::after {
+  .battery::after {
     content: "";
     position: absolute;
-    inset: auto 0 8px;
-    height: 1.5px;
+    right: -5px;
+    top: 3px;
+    width: 3px;
+    height: 6px;
     background: currentColor;
   }
-  button {
+  .battery b {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+  }
+  #menu-button,
+  :global(html:not(.js)) #sound-button {
     display: none;
   }
 
   @media (max-width: 860px) {
     header {
-      position: static;
-      flex-wrap: wrap;
-      padding: 14px 0;
+      gap: 14px;
     }
-    ul {
+    .time {
+      margin-left: auto;
+    }
+    .battery {
+      display: none;
+    }
+    /* Without JavaScript the links wrap onto a second line. */
+    :global(html:not(.js)) :is(header, nav) {
+      position: relative;
+      flex-wrap: wrap;
       column-gap: 20px;
     }
-    :global(.js) header {
-      position: sticky;
-      top: 0;
-      flex-wrap: nowrap;
+    :global(html:not(.js)) #menu {
+      margin: 0;
     }
-    header::before {
-      inset: 0 calc(50% - 50vw);
-    }
-    :global(.js) .logo {
+    :global(.js) #menu-button {
       position: relative;
-      z-index: 3;
-    }
-    :global(.js) button {
-      position: relative;
-      z-index: 3;
       display: grid;
       place-items: center;
-      width: 48px;
-      height: 48px;
-      margin-right: -12px;
-      cursor: pointer;
+      width: 44px;
+      margin-right: -10px;
     }
-    i {
+    #menu-button i {
       position: absolute;
-      width: 26px;
-      height: 2px;
-      background: var(--color-ink);
-      transition: transform 0.45s var(--ease-soft);
+      width: 24px;
+      height: 2.5px;
+      background: currentColor;
+      transition: transform 0.25s;
     }
-    i:first-child {
+    #menu-button i:first-child {
       transform: translateY(-4.5px);
     }
-    i:last-child {
+    #menu-button i:last-child {
       transform: translateY(4.5px);
     }
     [aria-expanded="true"] i:first-child {
-      transform: rotate(45deg);
+      transform: rotate(45deg) !important;
     }
     [aria-expanded="true"] i:last-child {
-      transform: rotate(-45deg);
+      transform: rotate(-45deg) !important;
     }
 
-    :global(.js) nav {
-      position: fixed;
-      inset: 0;
-      z-index: 2;
-      display: flex;
-      padding: 80px 24px 120px;
-      overflow-y: auto;
-      background: var(--color-paper);
-      visibility: hidden;
-    }
-    :global(.js) ul {
+    :global(.js) #menu {
+      position: absolute;
+      inset: 60px var(--spacing-gut) auto;
       display: grid;
-      gap: 4px;
-      margin-block: auto;
-      font-size: clamp(40px, 13vw, 64px);
-      letter-spacing: -0.03em;
+      gap: 0;
+      max-height: calc(100dvh - 76px);
+      padding: 12px 22px 14px;
+      overflow-y: auto;
+      background: var(--color-paper) url("../assets/metal/paper.webp") center / 100% 100%;
+      box-shadow: 0 1px 2px #0005, 0 18px 30px -8px #0009;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(-14px) rotate(-1deg);
     }
-    :global(.js) li a {
-      width: max-content;
-      padding: 12px 0;
+    /* Not while the page loads, or Safari fades the closed menu out. */
+    :global(.js:not(.waiting)) #menu {
+      transition: 0.25s var(--ease-soft);
     }
-    :global(.js) li a::after {
-      bottom: 6px;
-      height: 3px;
-    }
-    :global(.menu-open) nav {
+    :global(.js.menu-open) #menu {
       visibility: visible;
-    }
-    /* A transform here would trap the fixed menu inside the header. */
-    :global(.menu-open) header {
+      opacity: 1;
       transform: none;
-      transition: none;
+    }
+    :global(.js) nav {
+      display: grid;
+      gap: 0;
+    }
+    :global(.js) :is(nav a, #sound-button) {
+      min-height: 52px;
+      border-bottom: 1px solid #0003;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    :global(.js) #sound-button {
+      border: 0;
     }
     :global(html.menu-open) {
       overflow: hidden;
-    }
-  }
-  @media (max-width: 480px) {
-    .logo {
-      font-size: 28px;
     }
   }
 </style>

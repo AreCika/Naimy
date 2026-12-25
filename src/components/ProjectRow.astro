@@ -7,7 +7,7 @@ interface Props {
 }
 const { id, data } = Astro.props.project;
 ---
-<article id={id} data-lit>
+<article id={id}>
   <a href={`/work/${id}/`}>
     <div class="text">
       <h2>0{data.order} / {data.title}</h2>
@@ -17,9 +17,9 @@ const { id, data } = Astro.props.project;
     </div>
     <Cover
       project={Astro.props.project}
-      class="picture tone"
+      class="picture"
       sizes="(max-width: 860px) calc(100vw - 48px), 645px"
-      loading={data.order === 1 ? 'eager' : 'lazy'}
+      loading="lazy"
     />
   </a>
   <slot />
@@ -30,8 +30,8 @@ const { id, data } = Astro.props.project;
     margin-top: 118px;
     padding-bottom: 106.5px;
     border-bottom: 1.5px solid var(--color-rule);
-    /* Clears the sticky header when "All work" jumps here. */
-    scroll-margin-top: 100px;
+    /* A little air under the header when "All work" jumps here. */
+    scroll-margin-top: 24px;
   }
   article:first-of-type {
     margin-top: 88px;
@@ -64,7 +64,6 @@ const { id, data } = Astro.props.project;
     max-width: 250px;
     margin-top: 28px;
     font-size: 14px;
-    color: var(--color-grey);
   }
   .go {
     margin-top: auto;

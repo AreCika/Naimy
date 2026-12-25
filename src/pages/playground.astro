@@ -37,9 +37,8 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   <Note title="Affordance, error recovery">The cursor turns into a hand over each character. Put them back undoes everything.</Note>
   <div class="tiles">
     {tiles.map(({ name, text, cover, full }) => (
-      <button type="button" class="tile" data-lit {...opens(name, full)}>
+      <button type="button" class="tile" {...opens(name, full)}>
         <Image
-          class="tone"
           src={cover}
           alt={`Preview of ${name}`}
           widths={[400, 700, 1100]}
@@ -91,7 +90,6 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   }
   .tile {
     text-align: left;
-    cursor: pointer;
   }
   .tile img {
     width: 100%;
@@ -107,7 +105,6 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   }
   .text {
     font-size: 15px;
-    color: var(--color-grey);
   }
   dialog {
     width: min(1100px, 100vw - 32px);
@@ -116,16 +113,16 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
     margin: auto;
     overflow: auto;
     overscroll-behavior: contain;
-    background: #fff;
+    background: var(--color-paper) url("../assets/metal/paper.webp") center / 100% 100%;
     color: var(--color-ink);
   }
   dialog::backdrop {
-    background: rgb(22 22 22 / 0.86);
+    background: #0c0c0cb8;
   }
   :global(html:has(dialog[open])) {
     overflow: hidden;
-    /* The backdrop over the paper colour, for the empty scrollbar strip it cannot reach. */
-    background: color-mix(in srgb, rgb(22 22 22) 86%, var(--color-paper));
+    /* The backdrop over the metal colour, for the empty scrollbar strip it cannot reach. */
+    background: color-mix(in srgb, #0c0c0c 72%, var(--color-metal));
   }
   form {
     position: sticky;
@@ -134,14 +131,13 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
     justify-content: space-between;
     align-items: center;
     padding: 8px 8px 8px 20px;
-    background: #fff;
+    background: var(--color-paper);
     font-weight: 500;
   }
   form button {
     height: 44px;
     padding: 0 16px;
     border: 1.5px solid var(--color-ink);
-    cursor: pointer;
   }
   form button:focus-visible {
     outline-offset: 2px;

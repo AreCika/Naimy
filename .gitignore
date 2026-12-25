@@ -1,0 +1,11 @@
+reference/
+node_modules/
+dist/
+.astro/
+.netlify/
+.env*
+test-results/
+playwright-report/
+.claude/
+CLAUDE.local.md
+.mcp.json

@@ -12,6 +12,7 @@ const notes = [
   ['Consistency, Gestalt proximity', 'Every project uses the same row. Text and picture sit together, and one line separates each project.'],
   ['Emphasis', 'The page is black and white. Colour appears only on the project you are looking at.'],
 ];
+const skills = ['UI/UX design', 'Motion graphics', 'Editorial', 'Packaging', 'Interactive media'];
 const alsoBuilt = [
   ['EnglishQuest', 'Final year project. A mobile app with game-based lessons in English grammar and vocabulary for Year 4 to Year 6 pupils.', 'Flutter, Firebase, Unity'],
   ['North Heritage AR', 'Printed cards turn into four 3D landmarks from northern Malaysia, with facts and audio.', 'Unity, Figma'],
@@ -20,7 +21,7 @@ const alsoBuilt = [
 ---
 <Base title="Work" description={summary}>
   <PageHead title="Hello, I’m Naimy Faqihah.">{summary}</PageHead>
-  <a class="down" href="#projects" aria-label="Go to projects">
+  <a class="down" data-pull href="#projects" aria-label="Go to projects">
     <svg width="22" height="26" viewBox="0 0 22 26" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M11 1v22M2 14l9 9 9-9" /></svg>
   </a>
   <Note title="Match between system and real world">Plain words say who Naimy is and what Naimy does before anything else on the page.</Note>
@@ -31,7 +32,12 @@ const alsoBuilt = [
       </ProjectRow>
     ))}
   </div>
-  <section>
+  <div class="skills" role="group" aria-label="What I do">
+    <ul>
+      {[0, 1, 2, 3].map((copy) => skills.map((skill) => <li aria-hidden={copy ? 'true' : undefined}>{skill}</li>))}
+    </ul>
+  </div>
+  <section class="also">
     <h2 class="label">Also built</h2>
     <ul>
       {alsoBuilt.map(([name, text, tools]) => <li><h3>{name}</h3><p>{text}</p><p class="tools">{tools}</p></li>)}
@@ -39,68 +45,7 @@ const alsoBuilt = [
   </section>
 </Base>
 
-<script>
-  // Headline letters near the mouse get bolder.
-  const title = document.querySelector('h1')!;
-  let letters: HTMLElement[] = [];
-
-  // Each letter keeps its normal width, so the headline never wraps differently.
-  function split() {
-    const text = title.firstChild!;
-    const size = parseFloat(getComputedStyle(title).fontSize);
-    const range = document.createRange();
-    const line = document.createElement('span');
-    let at = 0;
-    for (const part of text.textContent!.split(/( )/)) {
-      if (part === ' ') line.append(part);
-      else {
-        const word = document.createElement('span');
-        word.className = 'word';
-        for (let i = 0; i < part.length; i++) {
-          range.setStart(text, at + i);
-          range.setEnd(text, at + i + 1);
-          const letter = document.createElement('span');
-          letter.className = 'letter';
-          letter.textContent = part[i];
-          letter.style.width = `${range.getBoundingClientRect().width / size}em`;
-          word.append(letter);
-          letters.push(letter);
-        }
-        line.append(word);
-      }
-      at += part.length;
-    }
-    line.ariaHidden = 'true';
-    title.ariaLabel = text.textContent;
-    title.replaceChildren(line);
-  }
-
-  document.fonts.ready.then(() =>
-    addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || !document.documentElement.classList.contains('motion')) return;
-      if (!letters.length) split();
-      const boxes = letters.map((letter) => letter.getBoundingClientRect());
-      letters.forEach((letter, i) => {
-        const { x, y, width, height } = boxes[i];
-        const distance = Math.hypot(e.clientX - x - width / 2, e.clientY - y - height / 2);
-        letter.style.setProperty('--weight', String(Math.round(500 + 430 * Math.max(0, 1 - distance / 210))));
-      });
-    }),
-  );
-</script>
-
 <style>
-  :global(.word) {
-    display: inline-block;
-    white-space: nowrap;
-  }
-  :global(.letter) {
-    display: inline-grid;
-    justify-content: center;
-  }
-  :global(.motion .letter) {
-    font-weight: var(--weight);
-  }
   .down {
     display: inline-grid;
     place-items: center;
@@ -108,13 +53,48 @@ const alsoBuilt = [
     height: 44px;
     margin: 96px 0 0 -10px;
   }
-  section {
+  .skills {
+    margin: 96px calc(50% - 50vw) 0;
+    padding: 6px 0 14px;
+    overflow: hidden;
+  }
+  .skills ul {
+    display: flex;
+    flex-wrap: wrap;
+    padding-inline: 24px;
+    font: 300 28px/1.15 var(--font-heading);
+    letter-spacing: -0.03em;
+  }
+  .skills li {
+    padding-right: 0.45em;
+    white-space: nowrap;
+  }
+  .skills li::after {
+    content: "";
+    display: inline-block;
+    width: 0.16em;
+    height: 0.16em;
+    margin-left: 0.45em;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 0.24em;
+  }
+  :global(html:not(.motion)) .skills li[aria-hidden] {
+    display: none;
+  }
+  :global(.motion) .skills ul {
+    flex-wrap: nowrap;
+    width: max-content;
+    padding: 0;
+    font-size: clamp(40px, 6vw, 84px);
+  }
+  .also {
     padding-top: 88px;
   }
-  ul {
+  .also ul {
     margin-top: 36px;
   }
-  li {
+  .also li {
     display: grid;
     grid-template-columns: 475fr 445fr 200fr;
     padding: 22px 0;
@@ -136,7 +116,7 @@ const alsoBuilt = [
     .down {
       margin-top: 36px;
     }
-    li {
+    .also li {
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
     }

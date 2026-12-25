@@ -412,8 +412,18 @@ test.describe('playground', () => {
     const moved = (await five.boundingBox())!;
     expect(moved.x - start.x).toBeCloseTo(24, 0);
     expect(await page.evaluate(() => scrollY)).toBe(scroll);
-    await page.getByRole('button', { name: 'Put them back' }).click();
-    expect(await five.evaluate((el) => el.style.translate)).toBe('0px');
+    const reset = page.getByRole('button', { name: 'Put them back' });
+    await reset.click();
+    await expect.poll(() => five.evaluate((el) => el.style.translate)).toBe('0px');
+
+    // With motion off the reset is instant.
+    await page.locator('#motion-button').click();
+    await five.press('ArrowRight');
+    const at = await five.evaluate((el) => {
+      document.querySelector<HTMLElement>('#reset')!.click();
+      return el.style.translate;
+    });
+    expect(at).toBe('0px');
   });
 
   test('touch drags a character without scrolling, and scrolls from outside one', async ({ browser }) => {
@@ -622,7 +632,7 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
   const page = await context.newPage();
   for (const path of pages) {
     await page.goto(`http://localhost:4321${path}`);
-    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li):not(.note, dialog *)').all()) {
+    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li):not(.note, dialog *, [aria-hidden])').all()) {
       await expect(text).toBeVisible();
       expect(await text.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     }
@@ -631,4 +641,199 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
     await expect(page.locator('.note:visible')).toHaveCount(0);
   }
   await context.close();
+});
+
+test.describe('animations', () => {
+  // Everything in the page that is see-through or cut off, apart from parts that are meant to be.
+  const hidden = (page: Page, inside = '.wrap') =>
+    page.evaluate((inside) =>
+      [...document.querySelectorAll(`${inside} *`)]
+        .filter((el) => el.getClientRects().length && !el.matches('input, .wire, .peek, .word, [role=status], [role=status] *'))
+        .filter((el) => {
+          const { opacity, clipPath } = getComputedStyle(el);
+          return Number(opacity) < 1 || /[1-9]/.test(clipPath);
+        })
+        .map((el) => `${el.tagName}.${el.className}`),
+      inside,
+    );
+  const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const boxes = (page: Page, selector: string) =>
+    page.locator(selector).evaluateAll((all) => all.map((el) => JSON.stringify([el.tagName, el.getBoundingClientRect(), getComputedStyle(el).opacity])));
+
+  // The header steps aside on scroll whether motion is on or off.
+  const still = 'body *:not(header, header *)';
+
+  for (const width of [360, 390, 768, 1440]) {
+    for (const path of pages) {
+      test(`${path} ends fully visible at ${width}px and never scrolls sideways`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(path);
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (let y = 0; y <= height; y += 600) {
+          await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+          await page.waitForTimeout(120);
+          expect(await sideways(page)).toBeLessThanOrEqual(0);
+        }
+        await expect.poll(() => hidden(page), { timeout: 8000 }).toEqual([]);
+        for (const letter of await page.locator('h1 .letter').all()) await expect(letter).toHaveCSS('transform', /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+      });
+    }
+  }
+
+  for (const path of pages) {
+    test(`nothing moves on ${path} with motion off`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      await expect(page.locator('.opening-screen, #progress').filter({ visible: true })).toHaveCount(0);
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y <= height; y += 700) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+        await page.waitForTimeout(100);
+        const before = await boxes(page, still);
+        await page.waitForTimeout(250);
+        expect(await boxes(page, still)).toEqual(before);
+      }
+      expect(await hidden(page)).toEqual([]);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    });
+  }
+
+  test('switching motion off half way shows everything and stops it', async ({ page }) => {
+    for (const path of pages) {
+      await page.goto(path);
+      await page.locator('html:not(.waiting)').waitFor();
+      await page.locator('#motion-button').evaluate((button: HTMLElement) => button.click());
+      await expect.poll(() => hidden(page), { timeout: 1000 }).toEqual([]);
+      const before = await boxes(page, still);
+      await page.waitForTimeout(300);
+      expect(await boxes(page, still)).toEqual(before);
+      await page.evaluate(() => localStorage.setItem('motion', 'on'));
+    }
+  });
+
+  test('the opening screen shows once and does not block a click', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'commit' });
+    const opening = page.locator('.opening-screen');
+    await expect(opening).toBeVisible();
+    const about = (await page.locator('header').getByRole('link', { name: 'About' }).boundingBox())!;
+    await page.mouse.click(about.x + 5, about.y + 5);
+    await expect(page).toHaveURL('/about/');
+    await expect(opening).toBeHidden();
+    await page.goto('/');
+    await expect(opening).toBeHidden();
+  });
+
+  test('the opening screen goes away by itself', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.opening-screen')).toBeHidden();
+  });
+
+  test('all text shows when the scripts fail to load', async ({ page }) => {
+    await page.route('**/*.js', (route) => route.abort());
+    await page.goto('/');
+    await expect(page.locator('.opening-screen')).toBeHidden();
+    expect(await hidden(page)).toEqual([]);
+  });
+
+  test('no circle follows the mouse over a project picture', async ({ page }) => {
+    await page.goto('/');
+    const picture = page.locator('#urban .frame');
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => hidden(page)).not.toContain('P.lede');
+    await page.waitForTimeout(2500);
+    const box = (await picture.boundingBox())!;
+    const loose = 'body *:not(h1 *, .skills *, .down *, .glyph *)';
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.waitForTimeout(400);
+    const before = await boxes(page, loose);
+    await page.mouse.move(box.x + 240, box.y + 160, { steps: 5 });
+    await page.waitForTimeout(400);
+    expect(await boxes(page, loose)).toEqual(before);
+    await expect(page.locator('main').getByText(/^(view|open)$/i)).toHaveCount(0);
+  });
+
+  test('the CGPA numbers end on the right values', async ({ page }) => {
+    await page.goto('/about/');
+    await page.getByText('CGPA').first().scrollIntoViewIfNeeded();
+    await expect(page.getByText('CGPA 3.62')).toBeVisible();
+    await expect(page.getByText('CGPA 3.80')).toBeVisible();
+  });
+
+  test('the skills line slides, pauses on hover, and pauses off screen', async ({ page }) => {
+    await page.goto('/');
+    const list = page.locator('.skills ul');
+    const place = () => list.evaluate((el) => getComputedStyle(el).transform);
+    const still = async () => {
+      const at = await place();
+      await page.waitForTimeout(250);
+      return (await place()) === at;
+    };
+    await page.waitForTimeout(300);
+    expect(await still()).toBe(true);
+    await page.locator('.skills').scrollIntoViewIfNeeded();
+    await expect.poll(still).toBe(false);
+    // Back to its normal speed once the scrolling ends.
+    await page.waitForTimeout(1200);
+    const x = () => list.evaluate((el) => [performance.now(), el.getBoundingClientRect().x]);
+    const [t0, x0] = await x();
+    await page.waitForTimeout(1000);
+    const [t1, x1] = await x();
+    expect(((x0 - x1) / (t1 - t0)) * 1000).toBeCloseTo(54, -1);
+    await page.locator('.skills').hover();
+    await expect.poll(still).toBe(true);
+    await page.mouse.move(5, 5);
+    await expect.poll(still).toBe(false);
+  });
+
+  test('the slider moves once by itself and stops for the visitor', async ({ page }) => {
+    await page.goto('/work/buybye/');
+    const slider = page.locator('input[type=range]');
+    await page.locator('.phone').scrollIntoViewIfNeeded();
+    await expect.poll(() => slider.inputValue().then(Number)).toBeGreaterThan(65);
+    await slider.press('ArrowLeft');
+    const value = await slider.inputValue();
+    await page.waitForTimeout(500);
+    expect(await slider.inputValue()).toBe(value);
+  });
+
+  test('a dragged character stops floating, and the reset slides it back', async ({ page }) => {
+    await page.goto('/playground/');
+    const glyph = page.locator('.glyph').nth(2);
+    const picture = glyph.locator('img');
+    const place = () => picture.evaluate((el) => getComputedStyle(el).transform);
+    await glyph.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(2500);
+    const floating = await place();
+    await page.waitForTimeout(400);
+    expect(await place()).not.toBe(floating);
+
+    const box = (await glyph.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 6 });
+    await page.waitForTimeout(400);
+    expect(await place()).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+    await page.mouse.up();
+
+    const moved = await glyph.evaluate((el) => parseFloat(el.style.translate));
+    expect(moved).toBeGreaterThan(100);
+    await page.locator('#reset').click();
+    const partWay = await glyph.evaluate((el) => parseFloat(el.style.translate));
+    expect(partWay).toBeGreaterThan(0);
+    await expect.poll(() => glyph.evaluate((el) => parseFloat(el.style.translate))).toBe(0);
+  });
+
+  test('the phone menu links end in place', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.locator('#menu-button').click();
+    await expect.poll(() => hidden(page, '#menu')).toEqual([]);
+  });
+
+  test('the next project link shows a small picture on hover', async ({ page }) => {
+    await page.goto('/work/buybye/');
+    await expect(page.locator('.peek')).toHaveCSS('clip-path', 'inset(0px 100% 0px 0px)');
+    await page.locator('.next').hover();
+    await expect(page.locator('.peek')).toHaveCSS('clip-path', 'inset(0px)');
+  });
 });

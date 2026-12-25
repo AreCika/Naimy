@@ -40,6 +40,8 @@ const glyphs = [
 </div>
 
 <script>
+  import { animate, type AnimationPlaybackControls } from 'motion';
+
   const stage = document.querySelector<HTMLElement>('.stage')!;
   const root = document.documentElement;
   const still = () => !root.classList.contains('motion');
@@ -53,6 +55,7 @@ const glyphs = [
   const glyphs = [...stage.querySelectorAll<HTMLElement>('.glyph')].map((el) => {
     // Distance from the starting place in px, speed in px per ms.
     let x = 0, y = 0, vx = 0, vy = 0, frame = 0;
+    let slide: AnimationPlaybackControls | undefined;
 
     function moveTo(newX: number, newY: number) {
       x = Math.max(-el.offsetLeft, Math.min(newX, stage.clientWidth - el.offsetWidth - el.offsetLeft));
@@ -63,6 +66,7 @@ const glyphs = [
     }
     const stop = () => {
       cancelAnimationFrame(frame);
+      slide?.stop();
       vx = vy = 0;
     };
     function glide(last: number) {
@@ -110,7 +114,9 @@ const glyphs = [
       clamp: () => stage.clientWidth && (x || y) && moveTo(x, y),
       reset: () => {
         stop();
-        moveTo(0, 0);
+        const [fromX, fromY] = [x, y];
+        if (still()) moveTo(0, 0);
+        else slide = animate(1, 0, { duration: 0.5, ease: [0.2, 0.7, 0.2, 1], onUpdate: (k) => moveTo(fromX * k, fromY * k) });
       },
     };
   });

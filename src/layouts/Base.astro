@@ -32,6 +32,15 @@ const { title, description } = Astro.props;
         };
         root.classList.add('js');
         apply();
+        if (root.classList.contains('motion')) {
+          // Hides what is about to animate in. The timer shows it again if motion.ts never runs.
+          root.classList.add('waiting');
+          setTimeout(() => root.classList.contains('waiting') && root.classList.remove('waiting', 'opening'), 2000);
+        }
+        try {
+          if (!sessionStorage.opened) root.classList.toggle('opening', root.classList.contains('waiting'));
+          sessionStorage.opened = 'yes';
+        } catch {}
         // The back button can restore a page from before a choice was made.
         addEventListener('pageshow', (e) => e.persisted && apply());
         const skip = (e) => root.classList.contains('motion') || e.viewTransition?.skipTransition();
@@ -41,6 +50,8 @@ const { title, description } = Astro.props;
     </script>
   </head>
   <body>
+    <div id="progress" aria-hidden="true"></div>
+    <div class="opening-screen" aria-hidden="true"><div><span>n</span><span>f</span><span>.</span></div></div>
     <a class="skip" href="#main">Skip to content</a>
     <div class="wrap">
       <Header />
@@ -66,6 +77,8 @@ const { title, description } = Astro.props;
 </html>
 
 <script>
+  import '../scripts/motion';
+
   // Show colour on what sits mid-screen, since touch has no hover.
   const observer = new IntersectionObserver(
     (entries) => entries.forEach((e) => e.target.classList.toggle('lit', e.isIntersecting)),
@@ -108,6 +121,37 @@ const { title, description } = Astro.props;
   }
   :global(.notes) #notes-button {
     background: var(--color-blue);
+  }
+  #progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 7;
+    height: 3px;
+    background: var(--color-ink);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .opening-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    place-items: center;
+    background: var(--color-paper);
+    font: 500 clamp(72px, 14vw, 150px)/1 var(--font-heading);
+    letter-spacing: -0.04em;
+    pointer-events: none;
+  }
+  :global(.opening) .opening-screen {
+    display: grid;
+  }
+  .opening-screen div {
+    padding: 0.05em 0.06em 0.12em;
+    overflow: clip;
+  }
+  .opening-screen span {
+    display: inline-block;
+    font-weight: var(--weight);
   }
   .skip {
     position: absolute;

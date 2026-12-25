@@ -10,13 +10,17 @@ interface Props {
   sizes: string;
   loading: 'eager' | 'lazy';
 }
-const { project, sizes, loading, ...rest } = Astro.props;
+const { project, sizes, loading, class: className, ...rest } = Astro.props;
 const { cover, coverAlt } = project.data;
+// These two move slightly slower than the page. The others have lettering that would be cropped.
+const slow = ['buybye', 'laptop-box'].includes(project.id) || undefined;
 // The same name on the Work page and the case study makes the picture move between them.
 const style = `view-transition-name: ${project.id}`;
 ---
-{project.id === 'firebender' ? (
-  <Video src={firebender} poster={cover.src} aria-label={coverAlt} style={style} {...rest} />
-) : (
-  <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading={loading} style={style} {...rest} />
-)}
+<div class:list={['frame', className]} style={style} data-slow={slow} {...rest}>
+  {project.id === 'firebender' ? (
+    <Video src={firebender} poster={cover.src} aria-label={coverAlt} />
+  ) : (
+    <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading={loading} />
+  )}
+</div>

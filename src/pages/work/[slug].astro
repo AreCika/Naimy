@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Cover from '../../components/Cover.astro';
@@ -28,6 +29,7 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
   <Sections />
   <a class="next" href={`/work/${next.id}/`}>
     <span class="name">{next.data.title}</span>
+    <span class="peek" aria-hidden="true"><Image src={next.data.cover} alt={next.data.coverAlt} widths={[150, 300]} sizes="150px" /></span>
     <span class="hint">Next project</span>
     <span aria-hidden="true">→</span>
   </a>
@@ -45,10 +47,7 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
     text-underline-offset: 4px;
   }
   .cover {
-    width: 100%;
     margin-top: 64px;
-    aspect-ratio: 1120 / 635;
-    object-fit: cover;
   }
   .next {
     display: flex;
@@ -68,6 +67,21 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
     text-decoration: underline 2px;
     text-underline-offset: 8px;
   }
+  .peek {
+    flex: none;
+    align-self: center;
+    width: 150px;
+    margin-block: -10px;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.55s var(--ease-soft);
+  }
+  .next:is(:hover, :focus-visible) .peek {
+    clip-path: inset(0);
+  }
+  .peek img {
+    height: 64px;
+    object-fit: cover;
+  }
   .hint {
     font: 400 16px var(--font-sans);
     letter-spacing: 0;
@@ -77,6 +91,9 @@ const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop
   @media (max-width: 860px) {
     .cover {
       margin-top: 36px;
+    }
+    .peek {
+      display: none;
     }
     .next {
       gap: 12px;

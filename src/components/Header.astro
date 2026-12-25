@@ -10,7 +10,7 @@ const current = (href: string) =>
   path === href ? 'page' : href === '/' && path.startsWith('/work/') ? 'true' : undefined;
 ---
 <header id="header">
-  <a class="logo" href="/" aria-label="nf. Naimy, home">nf.</a>
+  <a class="logo" href="/" aria-label="nf. Naimy, home"><span>n</span><span>f</span><span>.</span></a>
   <button id="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
     <i></i><i></i>
   </button>
@@ -93,6 +93,19 @@ const current = (href: string) =>
     padding: 8px 0;
     font: 500 32px/1 var(--font-heading);
     letter-spacing: -0.02em;
+  }
+  .logo span {
+    display: inline-block;
+    transition: transform 0.4s var(--ease-soft);
+  }
+  .logo span:nth-child(2) {
+    transition-delay: 40ms;
+  }
+  .logo span:nth-child(3) {
+    transition-delay: 80ms;
+  }
+  :global(.motion) .logo:hover span {
+    transform: translateY(-5px);
   }
   ul {
     display: flex;

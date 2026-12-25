@@ -63,6 +63,40 @@
 }
 
 @layer components {
+  /* Hidden for a moment before motion.ts brings them in. */
+  .waiting :is(.title, .lede, .glyph img, article a, .portrait-frame, .opening-screen span) {
+    opacity: 0;
+  }
+  /* Headline letters, made by motion.ts. */
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+    clip-path: inset(-0.2em -1em -0.24em);
+  }
+  .letter {
+    display: inline-grid;
+    justify-content: center;
+  }
+  .motion .letter {
+    font-weight: var(--weight);
+  }
+  [data-pull] {
+    transition: translate 0.35s var(--ease-soft);
+  }
+  /* A picture that wipes open, and may move inside its edges. */
+  .frame,
+  .portrait-frame {
+    display: block;
+    overflow: hidden;
+  }
+  .frame {
+    aspect-ratio: 1120 / 635;
+  }
+  .frame :is(img, video) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   .title {
     font: 500 58px/1 var(--font-heading);
     letter-spacing: -0.03em;

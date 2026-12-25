@@ -17,7 +17,7 @@ const { id, data } = Astro.props.project;
     </div>
     <Cover
       project={Astro.props.project}
-      class="tone"
+      class="picture tone"
       sizes="(max-width: 860px) calc(100vw - 48px), 645px"
       loading={data.order === 1 ? 'eager' : 'lazy'}
     />
@@ -75,12 +75,6 @@ const { id, data } = Astro.props.project;
     text-decoration: underline 1.5px;
     text-underline-offset: 4px;
   }
-  img,
-  video {
-    width: 100%;
-    aspect-ratio: 642 / 364;
-    object-fit: cover;
-  }
   @media (max-width: 860px) {
     article,
     article:first-of-type {
@@ -97,8 +91,7 @@ const { id, data } = Astro.props.project;
     .go {
       padding-top: 20px;
     }
-    img,
-    video {
+    .picture {
       order: -1;
     }
   }

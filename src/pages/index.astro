@@ -1,17 +1,13 @@
 ---
-import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Note from '../components/Note.astro';
+import Cameras from '../components/Cameras.astro';
+import Lift from '../components/Lift.astro';
 import Opening from '../components/Opening.astro';
-import ProjectRow from '../components/ProjectRow.astro';
+import Prints from '../components/Prints.astro';
+import { projects } from '../floors';
 
-const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-const summary = 'An interactive media student at UTeM. I design apps, motion graphics and print.';
-const notes = [
-  ["Fitts's law", 'The whole row is the link, so the target is large and easy to hit.'],
-  ['Consistency, Gestalt proximity', 'Every project uses the same row. Text and picture sit together, and one line separates each project.'],
-  ['Emphasis', 'The page is black and white. Colour appears only on the project you are looking at.'],
-];
+const summary = 'Naimy Faqihah studies interactive media at Universiti Teknikal Malaysia Melaka (UTeM) and designs apps, videos and print.';
 const skills = ['UI/UX design', 'Motion graphics', 'Editorial', 'Packaging', 'Interactive media'];
 const alsoBuilt = [
   ['EnglishQuest', 'Final year project. A mobile app with game-based lessons in English grammar and vocabulary for Year 4 to Year 6 pupils.', 'Flutter, Firebase, Unity'],
@@ -20,15 +16,23 @@ const alsoBuilt = [
 ];
 ---
 <Base title="Work" description={summary}>
-  <Opening slot="opening" projects={projects} />
-  <Note title="Match between system and real world">Plain words say who Naimy is and what Naimy does before anything else on the page.</Note>
-  <div id="work">
-    {projects.map((project, i) => (
-      <ProjectRow project={project}>
-        {notes[i] && <Note title={notes[i][0]}>{notes[i][1]}</Note>}
-      </ProjectRow>
-    ))}
-  </div>
+  <Fragment slot="wide">
+    <Opening projects={projects} />
+    <div class="wrap">
+      <Note title="Match between system and real world">The first lines say who Naimy is and what Naimy makes, in plain words.</Note>
+    </div>
+    <Prints />
+    <Lift />
+    <div class="wrap">
+      <Note title="Metaphor">Each project is a floor. People already know how a lift works, so there is nothing to learn.</Note>
+      <Note title="Feedback">The button you press lights up, the doors close, and they open on the next project.</Note>
+      <Note title="Fitts's law">The name beside each number is part of the button, so the target is large and easy to hit.</Note>
+    </div>
+    <Cameras />
+    <div class="wrap">
+      <Note title="Affordance">The next camera is cut off at the edge, so you can tell the row keeps going.</Note>
+    </div>
+  </Fragment>
   <div class="skills" role="group" aria-label="What I do">
     <ul>
       {[0, 1, 2, 3].map((copy) => skills.map((skill) => <li aria-hidden={copy ? 'true' : undefined}>{skill}</li>))}

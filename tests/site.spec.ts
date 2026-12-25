@@ -33,9 +33,11 @@ for (const width of [390, 768, 1440]) {
         const text = await page.locator('body').innerText();
         expect(text).not.toMatch(/(\+?60|\b0)[\s-]?1\d[\s-]?\d{3,4}[\s-]?\d{3,4}/);
         await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
-        for (const img of await page.locator('img').all()) {
+        // Decoration, and pictures in a button that has its own name, need no text.
+        for (const img of await page.locator('img:not([aria-hidden=true], [aria-hidden=true] *, button[aria-label] *)').all()) {
           expect((await img.getAttribute('alt'))?.trim()).toBeTruthy();
         }
+        await expect(page.locator('img:not([alt])')).toHaveCount(0);
         const shown = await page.locator('.note:visible').count();
         if (notes === 'on') expect(shown).toBeGreaterThanOrEqual(3);
         else expect(shown).toBe(0);
@@ -43,21 +45,14 @@ for (const width of [390, 768, 1440]) {
 
         // At the end of the page the notes button sits clear of the footer links.
         await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
-        const button = (await page.locator('#notes-button').boundingBox())!;
+        const button = await page.locator('.notes-button.corner').boundingBox();
+        expect(!!button).toBe(width > 860);
         for (const link of await page.locator('footer :is(a, button)').all()) {
           const box = (await link.boundingBox())!;
-          const apart = box.y + box.height <= button.y || box.x + box.width <= button.x;
+          const apart = !button || box.y + box.height <= button.y || box.x + box.width <= button.x;
           expect(apart, await link.innerText()).toBe(true);
         }
         expect(errors).toEqual([]);
-      });
-    }
-
-    for (const path of pages.slice(4)) {
-      test(`picture opens ${path}`, async ({ page }) => {
-        await page.goto('/');
-        await page.locator(`a[href="${path}"] :is(img, video)`).click();
-        await expect(page).toHaveURL(path);
       });
     }
 
@@ -236,9 +231,9 @@ test.describe('case studies', () => {
     await page.goto('/work/buybye/');
     const seen = new Set<string>();
     for (const [name, text] of [
-      ['Shopping', 'The last scans'],
-      ['Receipt', 'The whole order'],
-      ['Sign up', 'Each field'],
+      ['Shopping', 'Your last scans'],
+      ['Receipt', 'You can check the whole order'],
+      ['Sign up', 'Every field'],
     ]) {
       const button = page.getByRole('button', { name, exact: true });
       await button.click();
@@ -290,7 +285,7 @@ test.describe('case studies', () => {
   for (const path of ['/', '/work/firebender/', '/work/laptop-box/']) {
     test(`videos on ${path} play only while on screen`, async ({ page }) => {
       await page.goto(path);
-      for (const video of await page.locator('video').filter({ visible: true }).all()) {
+      for (const video of await page.locator(path === '/' ? '.prints article video' : 'video').filter({ visible: true }).all()) {
         await video.scrollIntoViewIfNeeded();
         await expect(video).toHaveJSProperty('paused', false);
         await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
@@ -302,7 +297,7 @@ test.describe('case studies', () => {
     test(`videos on ${path} stay on the poster with reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(path);
-      for (const video of await page.locator('video').filter({ visible: true }).all()) {
+      for (const video of await page.locator(path === '/' ? '.prints article video' : 'video').filter({ visible: true }).all()) {
         await video.scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         await expect(video).toHaveJSProperty('paused', true);
@@ -330,10 +325,10 @@ for (const width of [390, 1440]) {
       await page.goto(`/work/${id}/`);
       await page.getByRole('link', { name: 'All work' }).click();
       await expect(page).toHaveURL(`/#${id}`);
-      const row = page.locator(`article#${id}`);
-      await expect.poll(async () => (await row.boundingBox())!.y).toBeLessThan(200);
-      const header = (await page.locator('header').boundingBox())!;
-      expect((await row.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+      await expect(page.locator('.floor[aria-pressed="true"]')).toHaveAttribute('data-id', id);
+      await expect(page.locator('.entry:visible a')).toHaveAttribute('href', `/work/${id}/`);
+      // Under the header, not behind it.
+      await expect.poll(async () => Math.abs((await page.locator('#work').boundingBox())!.y - 64)).toBeLessThan(3);
     });
   }
 }
@@ -579,12 +574,10 @@ test.describe('motion switch', () => {
         localStorage.setItem('motion', value);
         addEventListener('pagereveal', (e) => ((window as any).transition = !!(e as any).viewTransition));
       }, motion);
-      await page.goto('/');
-      await page.locator('#urban a').click();
+      await page.goto('/#urban');
+      await page.locator('.entry:visible a').click();
       await expect(page).toHaveURL('/work/urban/');
       await expect.poll(() => page.evaluate(() => (window as any).transition)).toBe(motion === 'on');
-      const name = await page.locator('.cover').evaluate((el) => getComputedStyle(el).viewTransitionName);
-      expect(name).toBe('urban');
     });
   }
 });
@@ -602,18 +595,35 @@ test('the notes show, stay shown on another page, and hide again', async ({ page
   await expect(page.getByRole('button', { name: 'Show HCI notes' })).toBeVisible();
 });
 
-test('the notes button stays behind the phone menu and the dialog', async ({ page }) => {
+test('the notes button is in the phone menu and works there', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/playground/');
+  await expect(page.locator('.notes-button').filter({ visible: true })).toHaveCount(0);
+  await page.locator('#menu-button').click();
+  const button = page.locator('#menu .notes-button');
+  await expect(button).toHaveText('Show HCI notes', { useInnerText: true, ignoreCase: true });
+  expect((await button.boundingBox())!.y).toBeGreaterThan((await page.locator('#sound-button').boundingBox())!.y);
+  await button.click();
+  await expect(button).toHaveText('Hide HCI notes', { useInnerText: true, ignoreCase: true });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.note').first()).toBeVisible();
+  // The same choice shows in the corner on a wide screen.
+  await page.setViewportSize({ width: 1440, height: 844 });
+  const corner = page.locator('.notes-button.corner');
+  await expect(corner).toHaveText('Hide HCI notes', { useInnerText: true });
+  await expect(button).toBeHidden();
+  await corner.click();
+  await expect(page.locator('.note').first()).toBeHidden();
+});
+
+test('the notes button stays behind the dialog', async ({ page }) => {
+  await page.goto('/playground/');
   const covered = () =>
-    page.locator('#notes-button').evaluate((el) => {
+    page.locator('.notes-button.corner').evaluate((el) => {
       const { x, y, width, height } = el.getBoundingClientRect();
       return document.elementFromPoint(x + width / 2, y + height / 2) !== el;
     });
   expect(await covered()).toBe(false);
-  await page.locator('#menu-button').click();
-  expect(await covered()).toBe(true);
-  await page.locator('#menu-button').click();
   await page.locator('.tile').first().click();
   expect(await covered()).toBe(true);
 });
@@ -628,7 +638,7 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
       expect(await text.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     }
     await expect(page.locator('#motion-button')).toBeHidden();
-    await expect(page.locator('#notes-button')).toBeHidden();
+    await expect(page.locator('.notes-button').filter({ visible: true })).toHaveCount(0);
     await expect(page.locator('.note:visible')).toHaveCount(0);
   }
   await context.close();
@@ -639,7 +649,7 @@ test.describe('animations', () => {
   const hidden = (page: Page, inside = ':is(main, footer)') =>
     page.evaluate((inside) =>
       [...document.querySelectorAll(`${inside} *`)]
-        .filter((el) => el.getClientRects().length && !el.matches('input, .wire, .peek, .word, .sr-only, [role=status], [role=status] *'))
+        .filter((el) => el.getClientRects().length && !el.matches('input, .wire, .peek, .word, .sr-only, .thumbs *, .finger, .static, .flash, [role=status], [role=status] *'))
         .filter((el) => {
           const { opacity, clipPath } = getComputedStyle(el);
           return Number(opacity) < 1 || /[1-9]/.test(clipPath);
@@ -685,7 +695,8 @@ test.describe('animations', () => {
       await page.goto(path);
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       for (let y = 0; y <= height; y += 700) {
-        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+        // The clock and the battery follow the scroll one frame later.
+        await page.evaluate((top) => new Promise((done) => { scrollTo({ top, behavior: 'instant' }); requestAnimationFrame(() => requestAnimationFrame(done)); }), y);
         await page.waitForTimeout(100);
         const before = await boxes(page, still);
         await page.waitForTimeout(250);
@@ -715,17 +726,17 @@ test.describe('animations', () => {
     await expect.poll(() => hidden(page)).toEqual([]);
   });
 
-  test('no circle follows the mouse over a project picture', async ({ page }) => {
+  test('no circle follows the mouse over the prints', async ({ page }) => {
     await page.goto('/');
-    const picture = page.locator('#urban .frame');
+    const picture = page.locator('#prints-heading');
     await picture.scrollIntoViewIfNeeded();
     await page.waitForTimeout(2500);
     const box = (await picture.boundingBox())!;
-    const loose = 'body *:not(.time *, .skills *)';
-    await page.mouse.move(box.x + 40, box.y + 40);
+    const loose = 'body *:not(.time *, .skills *, .player *, .televisions *)';
+    await page.mouse.move(box.x + 40, box.y + 20);
     await page.waitForTimeout(400);
     const before = await boxes(page, loose);
-    await page.mouse.move(box.x + 240, box.y + 160, { steps: 5 });
+    await page.mouse.move(box.x + 240, box.y + 40, { steps: 5 });
     await page.waitForTimeout(400);
     expect(await boxes(page, loose)).toEqual(before);
     await expect(page.locator('main').getByText(/^(view|open)$/i)).toHaveCount(0);
@@ -841,6 +852,8 @@ test.describe('player', () => {
     };
   };
   const stopped = async (line: () => Promise<number>) => {
+    // A pause takes a frame to settle.
+    await expect.poll(async () => { const at = await line(); return (await line()) === at; }).toBe(true);
     const at = await line();
     await expect.poll(line, { timeout: 600, intervals: [500] }).toBe(at);
   };
@@ -873,7 +886,9 @@ test.describe('player', () => {
         await page.goto('/');
         for (let n = 0; n < i; n++) await use('Next project');
         await use(`Open ${titles[i]}`);
-        await expect(page).toHaveURL(`/work/${slug}/`);
+        await expect(page).toHaveURL(`/#${slug}`);
+        await expect(page.locator('.floor[aria-pressed="true"]')).toHaveAttribute('data-id', slug);
+        await expect(page.locator('#work')).toBeInViewport();
       }
     });
   }
@@ -936,6 +951,371 @@ test.describe('player', () => {
     await expect(video).toHaveJSProperty('paused', true);
     await expect(video).toHaveJSProperty('currentTime', 0);
   });
+});
+
+test.describe('lift', () => {
+  const ids = ['buybye', 'urban', 'firebender', 'laptop-box', 'lapupgrade', 'laptukar', 'cash-voucher', 'bunting'];
+  const names = ['BuyBye', 'Urban Modest Chic', 'The Firebender', 'ITG Laptop Box', 'LapUpgrade', 'LapTukar', 'Cash Voucher', 'Bunting'];
+  const counts = [6, 6, 3, 4, 2, 2, 2, 2];
+  const lift = (page: Page) => ({
+    floor: (n: number) => page.locator('.floor').nth(n - 1),
+    lit: page.locator('.floor[aria-pressed="true"]'),
+    name: page.locator('.entry:visible h3'),
+    link: page.locator('.entry:visible a'),
+    output: page.locator('.viewer output'),
+    doors: page.locator('.doors'),
+    slide: page.locator('.reel .slide:visible'),
+    play: page.locator('.controls .play'),
+    thumbs: page.locator('.entry:visible .thumbs button'),
+    clock: () => page.locator('.reel .track i').evaluate((el) => Number(el.getAnimations()[0]?.currentTime ?? 0)),
+    nearlyFull: () => page.locator('.reel .track i').evaluate((el) => (el.getAnimations()[0].currentTime = 5950)),
+  });
+  const arrive = async (page: Page) => {
+    await page.goto('/#work');
+    await expect(page.locator('.doors')).not.toHaveClass(/shut/);
+  };
+
+  for (const how of ['mouse', 'keyboard']) {
+    test(`all eight floors open by ${how}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await arrive(page);
+      const { floor, lit, name, link, output, doors, slide } = lift(page);
+      for (const n of [2, 3, 4, 5, 6, 7, 8, 1]) {
+        if (how === 'mouse') await floor(n).click();
+        else await floor(n).press('Enter');
+        // Only the mouse gets the flying arrow. The one before may still be on its way out.
+        expect(await page.locator('.finger').evaluate((el) => el.getAnimations().filter((a) => Number(a.currentTime) < 1000).length)).toBe(how === 'mouse' ? 1 : 0);
+        await expect(lit).toHaveText(new RegExp(`${n}$`));
+        await expect(doors).toHaveClass(/shut/);
+        await expect(name).toHaveText(names[n - 1]);
+        await expect(doors).not.toHaveClass(/shut/);
+        await expect(output).toHaveText(`Floor ${n}, 1 of ${counts[n - 1]}`);
+        await expect(slide).toHaveCount(1);
+        await expect(link).toHaveAttribute('href', n < 5 ? `/work/${ids[n - 1]}/` : '/playground/');
+      }
+    });
+  }
+
+  test('quick presses end on the last floor pressed', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await arrive(page);
+    const { floor, lit, name, output, doors } = lift(page);
+    const press = async (n: number) => {
+      const box = (await floor(n).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    // Mouse presses wait for the flying arrow and keyboard presses do not, so both orders are tried.
+    await press(2);
+    await press(5);
+    await floor(7).press('Enter');
+    await page.waitForTimeout(1500);
+    await expect(name).toHaveText('Cash Voucher');
+    await floor(3).press('Enter');
+    await press(8);
+    await press(6);
+    await page.waitForTimeout(1500);
+    await expect(lit).toHaveCount(1);
+    await expect(lit).toHaveAttribute('data-id', 'laptukar');
+    await expect(name).toHaveText('LapTukar');
+    await expect(output).toHaveText('Floor 6, 1 of 2');
+    await expect(doors).not.toHaveClass(/shut/);
+  });
+
+  test('the arrows and arrow keys go through the pictures and on to the next floor', async ({ page }) => {
+    await arrive(page);
+    const { floor, name, output } = lift(page);
+    const next = page.getByRole('button', { name: 'Next picture' });
+    await page.getByRole('button', { name: 'Previous picture' }).click();
+    await expect(output).toHaveText('Floor 8, 2 of 2');
+    await expect(name).toHaveText('Bunting');
+    await next.click();
+    await expect(output).toHaveText('Floor 1, 1 of 6');
+    await next.click();
+    await expect(output).toHaveText('Floor 1, 2 of 6');
+    await next.press('ArrowRight');
+    await expect(output).toHaveText('Floor 1, 3 of 6');
+    await page.keyboard.press('ArrowLeft');
+    await expect(output).toHaveText('Floor 1, 2 of 6');
+    await floor(3).press('Enter');
+    await expect(output).toHaveText('Floor 3, 1 of 3');
+  });
+
+  test('the small pictures choose the picture', async ({ page }) => {
+    await arrive(page);
+    const { floor, thumbs, output, slide } = lift(page);
+    await floor(4).press('Enter');
+    await expect(thumbs).toHaveCount(4);
+    for (const i of [2, 1, 3, 0]) {
+      await thumbs.nth(i).click();
+      await expect(output).toHaveText(`Floor 4, ${i + 1} of 4`);
+      await expect(thumbs.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.thumbs [aria-pressed="true"]')).toHaveCount(1);
+      await expect(slide.locator('img, video')).toHaveAttribute(i ? 'alt' : 'aria-label', `ITG Laptop Box, picture ${i + 1} of 4`);
+    }
+  });
+
+  test('moves on after 6 seconds, and stops when paused or off screen', async ({ page }) => {
+    await arrive(page);
+    const { output, play, clock, nearlyFull } = lift(page);
+    expect(await page.locator('.reel .track i').evaluate((el) => el.getAnimations()[0].effect!.getComputedTiming().duration)).toBe(6000);
+    const moves = async () => {
+      const at = await clock();
+      await page.waitForTimeout(300);
+      return (await clock()) !== at;
+    };
+    await nearlyFull();
+    await expect(output).toHaveText('Floor 1, 2 of 6');
+    expect(await moves()).toBe(true);
+    await play.click();
+    await expect(play).toHaveText('Play');
+    expect(await moves()).toBe(false);
+    await play.click();
+    await expect(play).toHaveText('Pause');
+    expect(await moves()).toBe(true);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(page.locator('.reel')).not.toBeInViewport();
+    await page.waitForTimeout(100);
+    expect(await moves()).toBe(false);
+  });
+
+  test('full screen opens and closes', async ({ page }) => {
+    await arrive(page);
+    const full = page.locator('.controls .full');
+    // iPhones cannot show a page element full screen, so the button goes away there.
+    if (!(await page.evaluate(() => 'requestFullscreen' in Element.prototype))) return expect(full).toBeHidden();
+    await page.evaluate(() => {
+      (window as any).asked = '';
+      const real = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function () {
+        (window as any).asked = this.className;
+        return real.call(this);
+      };
+    });
+    await full.click();
+    expect(await page.evaluate(() => (window as any).asked)).toBe('reel');
+    const isFull = () => page.evaluate(() => document.fullscreenElement?.className);
+    await expect.poll(isFull).toBe('reel');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.viewer output')).toHaveText('Floor 1, 2 of 6');
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(isFull).toBeUndefined();
+  });
+
+  test('pressing a floor on a phone brings the picture into view, without the flying arrow', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const { floor, name } = lift(page);
+    await floor(8).scrollIntoViewIfNeeded();
+    await floor(8).click();
+    await expect(name).toHaveText('Bunting');
+    await expect(page.locator('.reel')).toBeInViewport({ ratio: 0.9 });
+    expect(await page.locator('.finger').evaluate((el) => el.getAnimations().length)).toBe(0);
+  });
+
+  for (const [i, id] of ids.slice(0, 4).entries()) {
+    test(`the back button returns from ${id} to its floor`, async ({ page }) => {
+      await page.goto('/');
+      const { floor, lit, name, link } = lift(page);
+      // Leaves from another floor first, so the address has to follow.
+      await page.getByRole('link', { name: 'Go to all work' }).click();
+      await floor(6).press('Enter');
+      await floor(i + 1).press('Enter');
+      await expect(name).toHaveText(names[i]);
+      await link.click();
+      await expect(page).toHaveURL(`/work/${id}/`);
+      await page.goBack();
+      await expect(lit).toHaveAttribute('data-id', id);
+      await expect(name).toHaveText(names[i]);
+      await expect(page.locator('#work')).toBeInViewport();
+    });
+  }
+
+  test('works with motion off, without doors, arrow or change by itself', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#work');
+    const { floor, name, output, doors, play, thumbs } = lift(page);
+    await expect(doors).toBeHidden();
+    await expect(play).toHaveText('Play');
+    await expect(play).toHaveAttribute('aria-disabled', 'true');
+    for (const n of [3, 8, 2]) {
+      await floor(n).click();
+      // At once, with nothing to wait for.
+      expect(await name.innerText()).toMatch(new RegExp(names[n - 1], 'i'));
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    }
+    await thumbs.nth(3).click();
+    await expect(output).toHaveText('Floor 2, 4 of 6');
+    await page.getByRole('button', { name: 'Next picture' }).click();
+    await expect(output).toHaveText('Floor 2, 5 of 6');
+    await floor(3).click();
+    const video = page.locator('.reel video:visible');
+    await page.waitForTimeout(300);
+    await expect(video).toHaveJSProperty('paused', true);
+    await expect(video).toHaveJSProperty('currentTime', 0);
+  });
+
+  test('is a plain list of eight projects without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('http://localhost:4321/');
+    const entries = page.locator('#work li');
+    await expect(entries).toHaveCount(8);
+    for (const [i, name] of names.entries()) {
+      await expect(entries.nth(i).getByRole('heading', { name })).toBeVisible();
+      const link = entries.nth(i).getByRole('link');
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', i < 4 ? `/work/${ids[i]}/` : '/playground/');
+    }
+    await expect(page.locator('#work button').filter({ visible: true })).toHaveCount(0);
+    await context.close();
+  });
+});
+
+test.describe('prints and televisions', () => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`each print shows its next picture with ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/');
+      for (const [label, count] of [['app screen', 3], ['motion clip', 3], ['magazine page', 4]] as const) {
+        const print = page.getByRole('button', { name: `Show the next ${label}` });
+        const picture = () => print.locator('.slide:visible > :is(img, video)').evaluate((el: any) => el.poster || el.src);
+        const seen = [await picture()];
+        for (let i = 0; i < count; i++) {
+          if (i % 2) await print.press('Enter');
+          else await print.click();
+          seen.push(await picture());
+        }
+        expect(new Set(seen).size).toBe(count);
+        expect(seen.at(-1)).toBe(seen[0]);
+      }
+    });
+  }
+
+  const onAir = (page: Page) => page.locator('.tube .slide > :is(img, video)').evaluateAll((all) => all.map((el: any) => el.poster || el.src));
+
+  test('the sets change one at a time, only while on screen and with motion on', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const sets = page.locator('.televisions');
+    await expect(sets).toHaveAttribute('aria-hidden', 'true');
+    const start = await onAir(page);
+    await page.waitForTimeout(3600);
+    expect(await onAir(page)).toEqual(start);
+
+    await sets.scrollIntoViewIfNeeded();
+    await expect(page.locator('.static:visible')).toHaveCount(1, { timeout: 5000 });
+    const first = await onAir(page);
+    expect(first.filter((src, i) => src !== start[i])).toHaveLength(1);
+    await expect(page.locator('.static:visible')).toHaveCount(0);
+    await expect.poll(() => onAir(page), { timeout: 5000 }).not.toEqual(first);
+    const second = await onAir(page);
+    expect(second.filter((src, i) => src !== first[i])).toHaveLength(1);
+    expect(new Set(second).size).toBe(3);
+
+    await page.locator('#motion-button').evaluate((el: HTMLElement) => el.click());
+    const off = await onAir(page);
+    await page.waitForTimeout(3600);
+    expect(await onAir(page)).toEqual(off);
+    await expect(page.locator('.static:visible')).toHaveCount(0);
+  });
+});
+
+test.describe('cameras', () => {
+  const place = (page: Page) => page.locator('.row').evaluate((el) => Math.round(el.scrollLeft));
+  const settled = async (page: Page) => {
+    let last = -1;
+    await expect.poll(async () => { const same = (await place(page)) === last; last = await place(page); return same; }).toBe(true);
+    return last;
+  };
+  const shot = (camera: Locator) => camera.locator('.shot').getAttribute('src');
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`a press shows the next picture with ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      const cameras = page.locator('.camera');
+      await expect(cameras).toHaveCount(13);
+      for (const i of [0, 1]) {
+        const camera = cameras.nth(i);
+        const start = await shot(camera);
+        await camera.click();
+        const second = await shot(camera);
+        expect(second).not.toBe(start);
+        await expect(camera.locator('.flash')).toHaveCSS('opacity', '0');
+        await camera.press('Enter');
+        // Whether it flashes, read at the moment of the press.
+        const flashes = await camera.evaluate((el: HTMLElement) => {
+          el.click();
+          return getComputedStyle(el.querySelector('.flash')!).opacity === '1';
+        });
+        expect(flashes).toBe(reducedMotion !== 'reduce');
+        expect(await shot(camera)).not.toBe(second);
+      }
+    });
+
+    test(`the arrow buttons and keys move the row with ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      const [previous, next] = ['Previous cameras', 'More cameras'].map((name) => page.getByRole('button', { name }));
+      await expect(previous).toBeHidden();
+      await next.click();
+      await expect(previous).toBeVisible();
+      const once = await settled(page);
+      expect(once).toBeGreaterThan(500);
+      await previous.click();
+      await expect.poll(() => place(page)).toBeLessThan(once - 300);
+      await settled(page);
+      const row = page.getByRole('group', { name: 'Cameras, scrolls sideways' });
+      const before = await place(page);
+      await row.press('ArrowRight');
+      await expect.poll(() => place(page)).toBeGreaterThan(before + 300);
+      const after = await settled(page);
+      await row.press('ArrowLeft');
+      await expect.poll(() => place(page)).toBeLessThan(after - 300);
+      for (let i = 0; i < 12 && (await next.isVisible()); i++) {
+        await row.press('ArrowRight');
+        await settled(page);
+      }
+      await expect(next).toBeHidden();
+    });
+  }
+
+  test('a drag moves the row and is not a press', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const camera = page.locator('.camera').nth(1);
+    await camera.scrollIntoViewIfNeeded();
+    const start = await shot(camera);
+    const box = (await camera.boundingBox())!;
+    const [x, y] = [box.x + box.width - 40, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 250, y, { steps: 8 });
+    expect(await place(page)).toBeGreaterThan(200);
+    await page.mouse.up();
+    expect(await shot(camera)).toBe(start);
+    // The next real press still counts.
+    await settled(page);
+    await camera.click();
+    expect(await shot(camera)).not.toBe(start);
+  });
+});
+
+test('the full name of the university comes first, and there are no em dashes', async ({ page }) => {
+  const full = 'Universiti Teknikal Malaysia Melaka (UTeM)';
+  for (const path of [...pages, '/no-such-page']) {
+    await page.goto(path);
+    const head = await page.locator('head :is(title, meta)').evaluateAll((all) => all.map((el) => el.getAttribute('content') ?? el.textContent).join('\n'));
+    for (const text of [head, (await page.locator('body').textContent())!]) {
+      if (text.includes('UTeM')) expect(text.indexOf('UTeM'), path).toBe(text.indexOf(full) + full.indexOf('UTeM'));
+    }
+    expect(await page.content(), path).not.toMatch(/\u2014|&mdash;/);
+  }
+  await page.goto('/');
+  await expect(page.locator('.intro')).toContainText(full);
 });
 
 test.describe('header', () => {
@@ -1006,8 +1386,33 @@ test.describe('header', () => {
       const before = await clicks();
       await next.click();
       expect(await clicks()).toBe(before);
+
+      // A floor rings the bell, which is two tones, only when sound is on.
+      await page.locator('.floor').nth(1).press('Enter');
+      expect(await clicks()).toBe(before);
+      await press();
+      const on = await clicks();
+      await page.locator('.floor').nth(2).press('Enter');
+      expect(await clicks()).toBe(on + 2);
     });
   }
+
+  test('the sound choice is kept on the next page, and starts off on a new visit', async ({ page, browser }) => {
+    await page.goto('/');
+    const sound = page.locator('#sound-button');
+    await sound.click();
+    await page.goto('/about/');
+    await expect(sound).toHaveText('Sound on');
+    await sound.click();
+    await page.goto('/contact/');
+    await expect(sound).toHaveText('Sound off');
+    await sound.click();
+    const visit = await browser.newContext();
+    const fresh = await visit.newPage();
+    await fresh.goto('http://localhost:4321/');
+    await expect(fresh.locator('#sound-button')).toHaveText('Sound off');
+    await visit.close();
+  });
 });
 
 test.describe('accessibility', () => {

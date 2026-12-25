@@ -1,0 +1,53 @@
+---
+interface Props {
+  corner?: boolean;
+}
+---
+<button type="button" class:list={['notes-button', Astro.props.corner ? 'corner' : 'in-menu']}><span class="if-off">Show</span><span class="if-on">Hide</span> HCI notes</button>
+
+<script>
+  document.querySelectorAll('.notes-button').forEach((button) =>
+    button.addEventListener('click', () => {
+      const on = document.documentElement.classList.toggle('notes');
+      try {
+        localStorage.setItem('notes', on ? 'on' : 'off');
+      } catch {}
+    }),
+  );
+</script>
+
+<style>
+  :global(html:not(.js)) button,
+  :global(html:not(.notes)) .if-on,
+  :global(.notes) .if-off {
+    display: none;
+  }
+  .corner {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 5;
+    height: 48px;
+    padding: 0 20px;
+    background: var(--color-ink);
+    color: #fff;
+    font: 500 15px/1 var(--font-sans);
+  }
+  :global(.notes) .corner {
+    background: var(--color-blue);
+  }
+  @media (max-width: 860px) {
+    .corner {
+      display: none;
+    }
+  }
+  .in-menu {
+    text-align: left;
+    text-transform: inherit;
+  }
+  @media (min-width: 861px) {
+    .in-menu {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+import { getImage, Image } from 'astro:assets';
+import type { HTMLAttributes } from 'astro/types';
+import Video from './Video.astro';
+
+interface Props extends HTMLAttributes<'div'> {
+  picture: ImageMetadata;
+  alt?: string;
+  /** Shows the whole picture on a soft copy of itself, instead of filling the frame. */
+  fit?: boolean;
+  /** Leave out to load the picture at full size. */
+  sizes?: string;
+}
+const { picture, alt = '', fit = picture.width > picture.height, sizes, class: className, ...rest } = Astro.props;
+const { src, width, height } = picture;
+// A picture named x-p is the first frame of x.mp4.
+const videos = import.meta.glob<string>('../assets/*.mp4', { eager: true, import: 'default' });
+const video = videos[`../assets/${src.match(/([\w-]+)-p\./)?.[1]}.mp4`];
+const soft = fit && (await getImage({ src: picture, width: 64 }));
+---
+<div class:list={['slide', { fit }, className]} {...rest}>
+  {soft && <i style={`background-image: url(${soft.src})`}></i>}
+  {video ? (
+    <Video src={video} poster={src} width={width} height={height} aria-label={alt || undefined} aria-hidden={alt ? undefined : 'true'} />
+  ) : sizes ? (
+    <Image src={picture} alt={alt} widths={[260, 520, width]} sizes={sizes} />
+  ) : (
+    <img src={src} alt={alt} width={width} height={height} loading="lazy" />
+  )}
+</div>
+
+<style>
+  .slide,
+  .slide > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .slide {
+    overflow: hidden;
+  }
+  .slide > * {
+    object-fit: cover;
+  }
+  .fit > * {
+    object-fit: contain;
+  }
+  i {
+    background: center / cover;
+    filter: blur(18px) brightness(0.5);
+    scale: 1.25;
+  }
+</style>

@@ -101,12 +101,6 @@ function entrances() {
 
   const wipe = { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'] };
   const wiping = { duration: 1.1, ease: [0.7, 0, 0.15, 1] as const };
-  const cameFrom = (window as any).navigation?.activation?.from?.url ?? '';
-  for (const row of all('article')) {
-    // The page transition is already moving the picture of the project just visited.
-    if (!cameFrom.endsWith(`/work/${row.id}/`)) onView(row, row.querySelector('.frame')!, wipe, { ...wiping, delay: 0.1 });
-    onView(row, all('.text > *', row), { opacity: [0, 1], y: [18, 0] }, { duration: 0.75, delay: stagger(0.1, { startDelay: 0.25 }) });
-  }
   for (const picture of all('.tile img, .portrait-frame, [data-part] > div > :is(img, .flow), .two img')) {
     onView(picture, picture, wipe, { ...wiping, delay: 0.1 });
   }
@@ -123,6 +117,12 @@ function entrances() {
     onView(strip, all('img', strip), { opacity: [0, 1], x: [90, 0] }, { duration: 0.9, delay: stagger(0.09) }).then(
       () => (strip.style.scrollSnapType = ''),
     );
+  }
+  // Paper drops and magnets snap on, once for each section.
+  for (const section of all('.prints, .lift')) {
+    const show = () => section.classList.remove('wait');
+    section.classList.add('wait');
+    stops.push(show, inView(section, show, { amount: 0.22, margin: '100000px 0px 0px 0px' }));
   }
   all('dd').forEach(countUp);
   all('.phone').forEach(showSlider);

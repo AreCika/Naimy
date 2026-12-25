@@ -31,6 +31,12 @@
   animation-duration: 0.28s;
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
@@ -81,7 +87,7 @@
 
 @layer components {
   /* Hidden for a moment before motion.ts brings them in. */
-  .waiting :is(.title, .lede, .glyph img, article a, .portrait-frame) {
+  .waiting :is(.title, .lede, .glyph img, .portrait-frame, .sheet, .card) {
     opacity: 0;
   }
   /* Headline letters, made by motion.ts. */
@@ -127,6 +133,29 @@
     .lede {
       font-size: 23px;
     }
+  }
+  /* A black metal button. */
+  .dome {
+    display: grid;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    background: url("../assets/metal/dome.webp") center / 100% 100%;
+    box-shadow: 0 1px 0 #fff8, 0 3px 7px #0006;
+    transition: scale 0.12s, box-shadow 0.2s;
+  }
+  /* A line that fills up over six seconds, run by watch.ts. */
+  .track {
+    height: 3px;
+    border-radius: 2px;
+    background: #fff5;
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    background: #fff;
+    transform: scaleX(0);
+    transform-origin: left;
   }
   .label {
     font: 500 17px/1.4 var(--font-sans);

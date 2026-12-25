@@ -12,11 +12,12 @@ const projects = defineCollection({
       intro: z.string(),
       scope: z.string(),
       tag: z.string(),
-      screen: image(),
+      short: z.string().optional(),
+      lift: z.array(z.string()),
+      pictures: z.array(image()),
       screenAlt: z.string(),
       cover: image(),
       coverAlt: z.string(),
-      linkLabel: z.string(),
     }),
 });
 

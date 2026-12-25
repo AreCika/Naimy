@@ -1,4 +1,6 @@
 ---
+import NotesButton from './NotesButton.astro';
+
 const links = [
   ['/#work', 'Work'],
   ['/about/', 'About'],
@@ -20,6 +22,7 @@ const current = (href: string) =>
       {links.map(([href, label]) => <a href={href} aria-current={current(href)}>{label}</a>)}
     </nav>
     <button id="sound-button" type="button">Sound off</button>
+    <NotesButton />
   </div>
   <span class="battery" aria-hidden="true"><b></b></span>
 </header>
@@ -31,7 +34,7 @@ const current = (href: string) =>
   const header = document.querySelector<HTMLElement>('#header')!;
   const button = header.querySelector<HTMLButtonElement>('#menu-button')!;
   const menu = header.querySelector<HTMLElement>('#menu')!;
-  const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer, #notes-button');
+  const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer');
   const isOpen = () => root.classList.contains('menu-open');
 
   function setMenu(open: boolean) {
@@ -106,7 +109,8 @@ const current = (href: string) =>
     backdrop-filter: blur(14px);
   }
   a,
-  button {
+  #menu-button,
+  #sound-button {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -248,13 +252,14 @@ const current = (href: string) =>
       display: grid;
       gap: 0;
     }
-    :global(.js) :is(nav a, #sound-button) {
+    :global(.js) #menu a,
+    :global(.js) #menu :global(button) {
       min-height: 52px;
       border-bottom: 1px solid #0003;
       font-size: 20px;
       font-weight: 600;
     }
-    :global(.js) #sound-button {
+    :global(.js) #menu > :global(.notes-button) {
       border: 0;
     }
     :global(html.menu-open) {

@@ -1,0 +1,155 @@
+---
+import Magnet from './Magnet.astro';
+import Slide from './Slide.astro';
+import Televisions from './Televisions.astro';
+import cart from '../assets/bb-shopping-f.webp';
+import signup from '../assets/bb-signup-f.webp';
+import receipt from '../assets/bb-receipt-f.webp';
+import firebender from '../assets/fb-title-p.webp';
+import passionate from '../assets/fb-design-p.webp';
+import box from '../assets/bx-3d-p.webp';
+import cover from '../assets/mg-cover.webp';
+import welcome from '../assets/mg-p1.webp';
+import grid from '../assets/mg-p5.webp';
+import stare from '../assets/mg-p6.webp';
+
+const prints = [
+  { name: 'UI/UX design', magnet: 'star', next: 'Show the next app screen', text: 'BuyBye is a supermarket self-checkout app. I took it from wireframes to 17 finished screens and a style guide.', pictures: [cart, signup, receipt] },
+  { name: 'Motion', magnet: 'heart', next: 'Show the next motion clip', text: 'The Firebender is a 13-second video about me. The words move with the music.', pictures: [firebender, passionate, box] },
+  { name: 'Print', magnet: 'flower', next: 'Show the next magazine page', text: 'Urban Modest Chic is an 8-page magazine. I did the photography, styling and layout.', pictures: [cover, welcome, grid, stare] },
+] as const;
+---
+<section class="prints" aria-labelledby="prints-heading">
+  <div>
+    <h2 id="prints-heading">Three things I make</h2>
+    <div class="trio">
+      {prints.map(({ name, magnet, next, text, pictures }) => (
+        <article>
+          <button type="button" class="sheet" aria-label={next}>
+            <Magnet shape={magnet} />
+            <span class="clip">{pictures.map((picture, i) => <Slide picture={picture} sizes="170px" hidden={i > 0} />)}</span>
+          </button>
+          <div>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+  <Televisions />
+</section>
+
+<script>
+  document.querySelectorAll('.sheet').forEach((sheet) => {
+    const slides = sheet.querySelectorAll<HTMLElement>('.slide');
+    let at = 0;
+    sheet.addEventListener('click', () => {
+      slides[at].hidden = true;
+      at = (at + 1) % slides.length;
+      slides[at].hidden = false;
+    });
+  });
+</script>
+
+<style>
+  .prints {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(24px, 5vw, 90px);
+    padding: clamp(64px, 6vw, 90px) var(--spacing-gut) clamp(40px, 4vw, 60px);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  h2 {
+    font-size: clamp(2.1rem, 5.2vw, 4.7rem);
+    font-weight: 600;
+    line-height: 0.96;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  h3 {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+  }
+  .trio {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 48px);
+    margin-top: 56px;
+  }
+  article:nth-child(2) {
+    --tilt: 1.2deg;
+    --later: 0.12s;
+  }
+  article:nth-child(3) {
+    --tilt: -0.8deg;
+    --later: 0.24s;
+  }
+  article > div {
+    padding-top: 16px;
+  }
+  p {
+    margin-top: 8px;
+  }
+  .sheet {
+    position: relative;
+    display: block;
+    width: clamp(128px, 13vw, 190px);
+    padding: 26px 11px 13px;
+    background: url("../assets/metal/paper.webp") center / 100% 100%;
+    box-shadow: 0 1px 2px #0005, 0 12px 18px -8px #0007;
+    rotate: var(--tilt, -1.4deg);
+    transform-origin: 50% 0;
+    transition: transform 0.6s var(--later, 0s) var(--ease-soft), opacity 0.3s var(--later, 0s);
+  }
+  .sheet:hover {
+    transform: rotate(-1.6deg) translateY(2px);
+    transition-delay: 0s;
+  }
+  .wait .sheet {
+    opacity: 0;
+    transform: translateY(-34px) rotate(5deg);
+  }
+  .sheet .magnet {
+    transition-delay: calc(0.38s + var(--later, 0s));
+  }
+  .clip {
+    position: relative;
+    display: block;
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    background: #0b0b0b;
+  }
+  @media (max-width: 860px) {
+    .prints,
+    .trio {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trio {
+      gap: 36px;
+      margin-top: 44px;
+    }
+    article {
+      display: grid;
+      grid-template-columns: 116px minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+    }
+    article > div {
+      padding: 0;
+    }
+    .sheet {
+      width: 116px;
+      padding: 20px 8px 9px;
+    }
+    .sheet .magnet {
+      top: -19px;
+      width: 42px;
+    }
+  }
+</style>

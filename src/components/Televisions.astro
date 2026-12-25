@@ -1,0 +1,118 @@
+---
+import Slide from './Slide.astro';
+import sets from '../assets/metal/tvs.webp';
+import firebender from '../assets/fb-title-p.webp';
+import box from '../assets/bx-3d-p.webp';
+import passionate from '../assets/fb-design-p.webp';
+import fearless from '../assets/mg-p34.webp';
+import menu from '../assets/pg-menu.webp';
+import tilt from '../assets/bx-tilt.webp';
+import voucher from '../assets/pg-voucher.webp';
+
+const channels = [firebender, box, passionate, fearless, menu, tilt, voucher];
+---
+<div class="televisions" aria-hidden="true">
+  <img src={sets.src} width={sets.width} height={sets.height} alt="" loading="lazy" />
+  {channels.slice(0, 3).map((picture) => (
+    <div class="tube"><Slide picture={picture} fit={false} sizes="190px" /><i class="static" hidden></i></div>
+  ))}
+  <div class="waiting-channels" hidden>
+    {channels.slice(3).map((picture) => <Slide picture={picture} fit={false} sizes="190px" />)}
+  </div>
+</div>
+
+<script>
+  import { watch } from '../scripts/watch';
+
+  const box = document.querySelector<HTMLElement>('.televisions')!;
+  const tubes = [...box.querySelectorAll<HTMLElement>('.tube')];
+  const waiting = box.querySelector('.waiting-channels')!;
+  let turn = 0;
+  let timer = 0;
+
+  // One set at a time: its channel goes to the back of the queue and the first in the queue comes on.
+  function change() {
+    const tube = tubes[[0, 2, 1][turn++ % 3]];
+    const burst = tube.querySelector<HTMLElement>('.static')!;
+    waiting.append(tube.querySelector('.slide')!);
+    tube.prepend(waiting.firstElementChild!);
+    burst.hidden = false;
+    burst.onanimationend = () => (burst.hidden = true);
+  }
+  watch(box, (motion, visible) => {
+    clearInterval(timer);
+    if (motion && visible) timer = window.setInterval(change, 3200);
+  });
+</script>
+
+<style>
+  .televisions {
+    position: relative;
+    height: min(68svh, 600px);
+    aspect-ratio: 640 / 1230;
+    filter: drop-shadow(-4px 12px 10px #0007);
+  }
+  .televisions > img {
+    width: 100%;
+    height: 100%;
+  }
+  .tube {
+    position: absolute;
+    left: 8.3%;
+    top: 4.3%;
+    width: 59%;
+    height: 24.3%;
+    overflow: hidden;
+    border-radius: 9% / 11%;
+    background: #0b0b0b;
+  }
+  .tube:nth-of-type(2) {
+    left: 5.9%;
+    top: 35.7%;
+    width: 62.4%;
+    height: 25.9%;
+  }
+  .tube:nth-of-type(3) {
+    left: 6.3%;
+    top: 69%;
+    width: 61.7%;
+    height: 26.1%;
+  }
+  .tube::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: repeating-linear-gradient(#0000 0 2px, #0003 2px 4px), linear-gradient(125deg, #fff3, #fff0 30%);
+    box-shadow: inset 0 0 26px #000c;
+  }
+  .static {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: static 0.42s steps(5) both;
+  }
+  :global(html:not(.motion)) .static {
+    display: none;
+  }
+  @keyframes static {
+    99% {
+      opacity: 1;
+      background-position: 70px 130px;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  @media (max-width: 1180px) {
+    .televisions {
+      height: min(56svh, 460px);
+    }
+  }
+  @media (max-width: 860px) {
+    .televisions {
+      display: none;
+    }
+  }
+</style>

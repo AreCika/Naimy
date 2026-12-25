@@ -1,33 +1,20 @@
 ---
-import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import Video from './Video.astro';
-import firebender from '../assets/fb-title.mp4';
-import laptopBox from '../assets/bx-3d.mp4';
+import Slide from './Slide.astro';
 import body from '../assets/metal/player.webp';
 
 interface Props {
   projects: CollectionEntry<'projects'>[];
 }
 const { projects } = Astro.props;
-const videos: Record<string, string> = { firebender, 'laptop-box': laptopBox };
 const first = projects[0];
 ---
 <div class="player" role="group" aria-label="Project player">
   <img src={body.src} width={body.width} height={body.height} alt="Silver music player with chrome earphones" loading="lazy" />
   <div class="screen">
     <div>
-      {projects.map(({ id, data: { title, tag, screen, screenAlt } }, i) => (
-        <div class="slide" data-href={`/work/${id}/`} data-title={title} data-tag={tag} hidden={i > 0}>
-          {videos[id] ? (
-            <>
-              <i style={`background-image: url(${screen.src})`}></i>
-              <Video src={videos[id]} poster={screen.src} width={screen.width} height={screen.height} aria-label={screenAlt} />
-            </>
-          ) : (
-            <Image src={screen} alt={screenAlt} widths={[260, 520]} sizes="230px" />
-          )}
-        </div>
+      {projects.map(({ id, data: { title, tag, pictures, screenAlt } }, i) => (
+        <Slide class="slide" picture={pictures[0]} alt={screenAlt} sizes="230px" data-href={`#${id}`} data-title={title} data-tag={tag} hidden={i > 0} />
       ))}
     </div>
     <div class="top"><span class="count">1 of {projects.length}</span><span class="state">Play</span></div>
@@ -40,11 +27,12 @@ const first = projects[0];
   <button type="button" class="key previous" aria-label="Previous project"></button>
   <button type="button" class="key next" aria-label="Next project"></button>
   <button type="button" class="key play" aria-label="Pause the slideshow"></button>
-  <a class="key open" href={`/work/${first.id}/`} aria-label={`Open ${first.data.title}`}></a>
+  <a class="key open" href={`#${first.id}`} aria-label={`Open ${first.data.title}`}></a>
 </div>
 
 <script>
-  const root = document.documentElement;
+  import { slideshow } from '../scripts/watch';
+
   const player = document.querySelector<HTMLElement>('.player')!;
   const find = <T extends HTMLElement>(selector: string) => player.querySelector<T>(selector)!;
   const slides = [...player.querySelectorAll<HTMLElement>('.slide')];
@@ -52,28 +40,15 @@ const first = projects[0];
   const play = find('.play');
   const open = find<HTMLAnchorElement>('.open');
   let at = 0;
-  let playing = true;
-  let onScreen = false;
 
-  // The line under the picture is also the clock: when it is full, the next project shows.
-  const line = find('.track i').animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, 6000);
-  line.onfinish = () => show(1);
-
-  function update() {
-    const motion = root.classList.contains('motion');
-    const on = playing && motion;
+  const clock = slideshow(player, () => show(1), (on, motion) => {
     find('.state').textContent = on ? 'Play' : 'Pause';
     // Not "disabled", which would take it out of the Tab order.
     play.setAttribute('aria-disabled', String(!motion));
     play.setAttribute('aria-label', on ? 'Pause the slideshow' : 'Play the slideshow');
     // Read out only the changes the visitor makes.
     names.setAttribute('aria-live', on ? 'off' : 'polite');
-    // Video.astro stops the videos inside.
-    player.toggleAttribute('data-held', !on);
-    if (!motion) line.cancel();
-    else if (on && onScreen && !document.hidden) line.play();
-    else line.pause();
-  }
+  });
   function show(step: number) {
     slides[at].hidden = true;
     at = (at + step + slides.length) % slides.length;
@@ -84,24 +59,12 @@ const first = projects[0];
     names.querySelector('span')!.textContent = tag!;
     open.href = href!;
     open.setAttribute('aria-label', `Open ${title}`);
-    line.currentTime = 0;
-    update();
+    clock.restart();
   }
 
   find('.previous').addEventListener('click', () => show(-1));
   find('.next').addEventListener('click', () => show(1));
-  play.addEventListener('click', () => {
-    if (play.ariaDisabled === 'true') return;
-    playing = !playing;
-    update();
-  });
-  new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
-    update();
-  }).observe(player);
-  new MutationObserver(update).observe(root, { attributeFilter: ['class'] });
-  document.addEventListener('visibilitychange', update);
-  update();
+  play.addEventListener('click', clock.toggle);
 </script>
 
 <style>
@@ -136,33 +99,8 @@ const first = projects[0];
     background: linear-gradient(118deg, #fff3 0, #fff1 28%, transparent 29%);
     pointer-events: none;
   }
-  .slide,
-  .slide > * {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
   .slide {
-    overflow: hidden;
     animation: fade 0.35s both;
-  }
-  .slide img {
-    object-fit: cover;
-  }
-  /* A wide video sits whole on a soft copy of itself. */
-  .slide video {
-    object-fit: contain;
-  }
-  .slide i {
-    background: center / cover;
-    filter: blur(18px) brightness(0.5);
-    scale: 1.25;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
   }
   .top {
     position: absolute;
@@ -193,17 +131,7 @@ const first = projects[0];
     line-height: 1.25;
   }
   .track {
-    height: 3px;
     margin-top: 7px;
-    border-radius: 2px;
-    background: #fff5;
-  }
-  .track i {
-    display: block;
-    height: 100%;
-    background: #fff;
-    transform: scaleX(0);
-    transform-origin: left;
   }
   /* The buttons are drawn in the picture. These sit on top of them. */
   .key {

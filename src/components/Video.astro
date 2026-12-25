@@ -4,7 +4,6 @@ import type { HTMLAttributes } from 'astro/types';
 interface Props extends HTMLAttributes<'video'> {
   src: string;
   poster: string;
-  'aria-label': string;
 }
 ---
 <!-- Firefox puts videos in the Tab order. -->

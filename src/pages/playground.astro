@@ -4,23 +4,10 @@ import Base from '../layouts/Base.astro';
 import Note from '../components/Note.astro';
 import PageHead from '../components/PageHead.astro';
 import Stage from '../components/Stage.astro';
-import menu from '../assets/pg-menu.webp';
-import menuFull from '../assets/pg-menu-l.webp';
-import catalogue from '../assets/pg-cat.webp';
-import catalogueFull from '../assets/pg-cat-l.webp';
-import voucher from '../assets/pg-voucher.webp';
-import voucherFull from '../assets/pg-voucher-l.webp';
-import bunting from '../assets/pg-bunting.webp';
-import buntingFull from '../assets/pg-bunting-l.webp';
+import { extras } from '../floors';
 import alphabet from '../assets/pg-font-l.webp';
 
-const summary = 'Chrome lettering, menus, vouchers and banners. Pick up the characters and throw them around.';
-const tiles = [
-  { name: 'LapUpgrade', text: 'Service menu for itgeeks.my', cover: menu, full: menuFull },
-  { name: 'LapTukar', text: 'Laptop trade-in catalogue for itgeeks.my', cover: catalogue, full: catalogueFull },
-  { name: 'Cash Voucher', text: 'RM30 and RM50 vouchers for itgeeks.my', cover: voucher, full: voucherFull },
-  { name: 'Bunting', text: 'LapCycle and AISJ vertical banners', cover: bunting, full: buntingFull },
-];
+const summary = 'Chrome letters I made, plus menus, vouchers and banners. Pick up a character and throw it.';
 const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   'aria-haspopup': 'dialog' as const,
   'data-title': title,
@@ -34,9 +21,9 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
   <Stage>
     <button type="button" class="text-link" {...opens('Chrome lettering', alphabet)}>See the full alphabet</button>
   </Stage>
-  <Note title="Affordance, error recovery">The cursor turns into a hand over each character. Put them back undoes everything.</Note>
+  <Note title="Affordance, error recovery">The cursor turns into a hand over each character. "Put them back" undoes everything.</Note>
   <div class="tiles">
-    {tiles.map(({ name, text, cover, full }) => (
+    {extras.map(({ name, tile, cover, full }) => (
       <button type="button" class="tile" {...opens(name, full)}>
         <Image
           src={cover}
@@ -45,7 +32,7 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
           sizes="(max-width: 860px) calc(100vw - 48px), 544px"
         />
         <span class="name">{name}</span>
-        <span class="text">{text}</span>
+        <span class="text">{tile}</span>
       </button>
     ))}
   </div>

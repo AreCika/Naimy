@@ -12,19 +12,19 @@ import receiptWire from '../../assets/bb-receipt-w.webp';
 import receiptFinal from '../../assets/bb-receipt-f.webp';
 
 const screens = [
-  { name: 'Sign up', text: 'Each field has its label above it. The password rule shows before you type, and the eye icon lets you check what you typed.', wire: signupWire, final: signupFinal },
-  { name: 'Shopping', text: 'The last scans, the subtotal and Checkout share one screen, so the total is always in view.', wire: shoppingWire, final: shoppingFinal },
-  { name: 'Receipt', text: 'The whole order can be checked line by line before paying.', wire: receiptWire, final: receiptFinal },
+  { name: 'Sign up', text: 'Every field has its label above it. You see the password rule before you type, and the eye icon shows what you typed.', wire: signupWire, final: signupFinal },
+  { name: 'Shopping', text: 'Your last scans, the subtotal and the Checkout button are on one screen, so you can always see the total.', wire: shoppingWire, final: shoppingFinal },
+  { name: 'Receipt', text: 'You can check the whole order line by line before you pay.', wire: receiptWire, final: receiptFinal },
 ];
 const first = screens[0];
 ---
 <Section title="Problem">
   <p class="big">Supermarket queues are slow, even when you only have a few items.</p>
-  <p>BuyBye lets shoppers add each item to their cart as they walk and see the running total before they pay.</p>
+  <p>With BuyBye you add each item to your cart as you walk, so you can see the total before you pay.</p>
 </Section>
 
 <Section title="Wireframe to final">
-  <p class="big">Drag across the phone to see each screen go from wireframe to final design.</p>
+  <p class="big">Drag across the phone to compare each wireframe with the final screen.</p>
   <div class="compare">
     <div class="phone">
       <img class="final" src={first.final.src} alt={`${first.name} final design`} width="640" height="1385" loading="lazy" />
@@ -42,20 +42,20 @@ const first = screens[0];
           <button type="button" aria-pressed={String(name === first.name)} data-text={text} data-wire={wire.src} data-final={final.src}>{name}</button>
         ))}
       </div>
-      <Note title="Direct manipulation, feedback">The image follows your finger or cursor at once. It is a real slider, so the arrow keys work too.</Note>
+      <Note title="Direct manipulation, feedback">The picture follows your finger or cursor. It's a real slider, so the arrow keys work too.</Note>
     </div>
   </div>
 </Section>
 
 <Section title="Five steps">
-  <p class="big">Five clear steps take shoppers from the first barcode to payment.</p>
+  <p class="big">It takes five steps to get from the first barcode to payment.</p>
   <div class="flow" tabindex="0" role="group" aria-label="Five app screens, scrolls sideways on small screens">
     <Image src={flow} alt="Five app screens in order: Start, Scan, Check, Review and Pay" />
   </div>
 </Section>
 
 <Section title="Style guide">
-  <p class="big">One font, one green family and one icon set across all 17 screens.</p>
+  <p class="big">All 17 screens use one font, one family of greens and one icon set.</p>
   <Image class="guide" src={style} alt="Style guide with buttons, Poppins type, colour palette, inputs and icons" />
 </Section>
 

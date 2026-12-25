@@ -5,11 +5,11 @@ import Facts from '../components/Facts.astro';
 import Note from '../components/Note.astro';
 import { email } from '../site';
 ---
-<Base title="Contact" description="I am looking for an internship in UI/UX and interactive media.">
+<Base title="Contact" description="Get in touch about an internship in UI/UX and interactive media.">
   <section>
     <h1 class="title"><a href={`mailto:${email}`}>{email}</a></h1>
     <div class="action"><ContactActions /></div>
-    <Note title="Error prevention">Copying the address avoids typing mistakes, and works without an email app.</Note>
+    <Note title="Error prevention">Copying the address avoids typing mistakes, and it works without an email app.</Note>
   </section>
   <Facts
     facts={[

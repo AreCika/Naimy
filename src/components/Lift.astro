@@ -1,0 +1,544 @@
+---
+import { Image } from 'astro:assets';
+import Arrow from './Arrow.astro';
+import Magnet from './Magnet.astro';
+import Slide from './Slide.astro';
+import finger from '../assets/metal/press.webp';
+import { floors } from '../floors';
+---
+<section id="work" aria-labelledby="work-heading">
+  {floors.map(({ id }) => <i id={id} class="stop"></i>)}
+  <div class="viewer" role="group" aria-label="Project viewer">
+    <div class="show">
+      <Arrow to="previous" label="Previous picture" />
+      <div class="reel" tabindex="-1">
+        {floors.map(({ name, pictures }, floor) =>
+          pictures.map((picture, i) => (
+            <Slide class="slide" picture={picture} fit alt={`${name}, picture ${i + 1} of ${pictures.length}`} data-floor={floor} hidden={floor + i > 0} />
+          )),
+        )}
+        <div class="track"><i></i></div>
+        <div class="doors shut" aria-hidden="true"><i></i><i></i></div>
+      </div>
+      <Arrow to="next" label="Next picture" />
+    </div>
+    <div class="controls">
+      <button type="button" class="play">Pause</button>
+      <output>Floor 1, 1 of {floors[0].pictures.length}</output>
+      <button type="button" class="full">Full screen</button>
+    </div>
+  </div>
+  <div class="lift">
+    <h2 id="work-heading">Going up?</h2>
+    <div class="card">
+      <Magnet shape="n" />
+      <Magnet shape="moon" class="moon" />
+      <ul aria-live="polite">
+        {floors.map(({ name, tag, text, pictures, href, link }, floor) => (
+          <li class:list={['entry', { on: !floor }]}>
+            <h3>{name}</h3>
+            <p class="tag">{tag}</p>
+            {text.map((line) => <p>{line}</p>)}
+            <a href={href}>{link}</a>
+            <div class="thumbs">
+              {pictures.map((picture, i) => (
+                <button type="button" data-floor={floor} data-picture={i} aria-label={`Show ${name} picture ${i + 1}`} aria-pressed={String(floor + i === 0)}>
+                  <Image src={picture} alt="" height={140} />
+                </button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div class="panel" role="group" aria-label="Lift buttons, one floor for each project">
+      {floors.map(({ id, short }, floor) => (
+        <button type="button" class="floor" data-id={id} aria-pressed={String(!floor)}><span class="name">{short}</span><span class="dome">{floor + 1}</span></button>
+      ))}
+    </div>
+  </div>
+  <img class="finger" src={finger.src} width={finger.width} height={finger.height} alt="" aria-hidden="true" loading="lazy" />
+</section>
+
+<script>
+  import { bell } from '../scripts/sound';
+  import { motionOn, slideshow } from '../scripts/watch';
+
+  const work = document.querySelector<HTMLElement>('#work')!;
+  const find = <T extends HTMLElement>(selector: string) => work.querySelector<T>(selector)!;
+  const all = <T extends HTMLElement>(selector: string) => [...work.querySelectorAll<T>(selector)];
+  const viewer = find('.viewer');
+  const reel = find('.reel');
+  const doors = find('.doors');
+  const output = find('output');
+  const play = find('.play');
+  const full = find('.full');
+  const buttons = all<HTMLButtonElement>('.floor');
+  const entries = all('.entry');
+  const thumbs = all('.thumbs button');
+  const pictures = buttons.map((_, floor) => all(`.slide[data-floor="${floor}"]`));
+  const small = matchMedia('(max-width: 860px)');
+
+  let floor = 0;
+  let at = 0;
+  let riding = false;
+  let arrived = false;
+  // One timer for the flying arrow and the doors, so the last press always wins.
+  let timer = 0;
+
+  const clock = slideshow(viewer, () => put((at + 1) % pictures[floor].length), (on, motion) => {
+    play.textContent = on ? 'Pause' : 'Play';
+    play.setAttribute('aria-disabled', String(!motion));
+    // Read out only the changes the visitor makes.
+    output.setAttribute('aria-live', on ? 'off' : 'polite');
+  });
+
+  function openDoors() {
+    if (riding || !arrived) return;
+    doors.classList.remove('shut');
+    viewer.removeAttribute('data-wait');
+    clock.update();
+  }
+  function put(picture: number) {
+    at = picture;
+    if (riding) return;
+    pictures.flat().forEach((slide) => (slide.hidden = slide !== pictures[floor][at]));
+    thumbs.forEach((thumb) => thumb.setAttribute('aria-pressed', String(Number(thumb.dataset.floor) === floor && Number(thumb.dataset.picture) === at)));
+    output.textContent = `Floor ${floor + 1}, ${at + 1} of ${pictures[floor].length}`;
+    clock.restart();
+  }
+  // The address keeps the floor, so the back button can return to it.
+  const remember = () => history.replaceState(history.state, '', `#${buttons[floor].dataset.id}`);
+
+  function go(to: number, picture = 0, ride = motionOn()) {
+    clearTimeout(timer);
+    if (to === floor && !riding) return put(picture);
+    floor = to;
+    at = picture;
+    remember();
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === floor)));
+    const arrive = () => {
+      riding = false;
+      entries.forEach((entry, i) => entry.classList.toggle('on', i === floor));
+      put(at);
+      openDoors();
+    };
+    if (!ride) return arrive();
+    riding = true;
+    doors.classList.add('fast', 'shut');
+    viewer.setAttribute('data-wait', '');
+    timer = window.setTimeout(arrive, 620);
+  }
+  function step(by: number) {
+    const next = at + by;
+    if (pictures[floor][next]) return put(next);
+    const to = (floor + by + buttons.length) % buttons.length;
+    go(to, by > 0 ? 0 : pictures[to].length - 1);
+  }
+
+  // A chrome arrow flies in and presses the button.
+  function press(button: HTMLElement) {
+    const from = work.getBoundingClientRect();
+    const dome = button.querySelector('.dome')!.getBoundingClientRect();
+    const x = dome.left + dome.width / 2 - from.left - 30;
+    const y = dome.top + dome.height / 2 - from.top - 16;
+    const to = (dx: number, dy: number, more = '') => `translate(${x + dx}px, ${y + dy}px)${more}`;
+    find('.finger').animate(
+      [
+        { transform: to(170, 240), opacity: 0 },
+        { transform: to(12, 18), opacity: 1, offset: 0.3 },
+        { transform: to(0, 0, ' scale(0.96)'), opacity: 1, offset: 0.42 },
+        { transform: to(10, 14), opacity: 1, offset: 0.62 },
+        { transform: to(190, 270), opacity: 0 },
+      ],
+      { duration: 1150, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+    );
+  }
+
+  let pointer = '';
+  find('.panel').addEventListener('pointerdown', (e) => (pointer = e.pointerType));
+  buttons.forEach((button, i) =>
+    button.addEventListener('click', (e) => {
+      // A press from the keyboard has no detail.
+      const fly = e.detail && pointer === 'mouse' && motionOn() && !small.matches && (i !== floor || riding);
+      if (fly) press(button);
+      const act = () => {
+        bell();
+        go(i);
+        if (small.matches) viewer.scrollIntoView({ block: 'center' });
+      };
+      clearTimeout(timer);
+      if (fly) timer = window.setTimeout(act, 430);
+      else act();
+    }),
+  );
+  thumbs.forEach((thumb) => thumb.addEventListener('click', () => go(Number(thumb.dataset.floor), Number(thumb.dataset.picture))));
+  find('.next').addEventListener('click', () => step(1));
+  find('.previous').addEventListener('click', () => step(-1));
+  viewer.addEventListener('keydown', (e) => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    step(by);
+  });
+  play.addEventListener('click', clock.toggle);
+  full.hidden = !reel.requestFullscreen;
+  full.addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : reel.requestFullscreen().catch(() => {})));
+  // Moves the focus along, so the arrow keys work in full screen too.
+  reel.addEventListener('fullscreenchange', () => (document.fullscreenElement ? reel : full).focus());
+
+  // The doors open once the lift is well in view, even on a very short screen.
+  viewer.setAttribute('data-wait', '');
+  new IntersectionObserver(
+    ([entry], observer) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      arrived = true;
+      openDoors();
+    },
+    { threshold: Math.min(0.45, (innerHeight * 0.6) / reel.offsetHeight) },
+  ).observe(reel);
+
+  // The player's centre button, "All work" and the back button lead to a floor by its name.
+  const named = () => buttons.findIndex((button) => `#${button.dataset.id}` === location.hash);
+  if (named() > 0) go(named(), 0, false);
+  addEventListener('hashchange', () => {
+    if (named() >= 0) go(named());
+    else if (floor) remember();
+  });
+</script>
+
+<style>
+  section {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 70px);
+    min-height: 100svh;
+    padding: 76px var(--spacing-gut) 36px;
+    overflow: clip;
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  .stop {
+    position: absolute;
+    top: 0;
+  }
+  .show {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 1.8vw, 28px);
+  }
+  .reel {
+    position: relative;
+    height: min(74svh, 700px);
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    border-radius: 4px;
+    outline: 7px solid #8f8b88;
+    background: #0b0b0b;
+    box-shadow: 0 0 0 8px #fff8, 0 0 0 11px #6d6966, 0 1px 0 12px #fff7, 0 20px 34px -10px #0008;
+  }
+  .reel:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    outline: 0;
+  }
+  .slide {
+    animation: fade 0.35s both;
+  }
+  .track {
+    position: absolute;
+    inset: auto 0 0;
+    height: 4px;
+  }
+  .doors {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .doors i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 50.2%;
+    background: url("../assets/metal/door-l.webp") center / 100% 100%;
+    box-shadow: inset -2px 0 0 #0a0a0a, inset -3px 0 0 #fff6;
+    transform: translateX(-101%);
+    transition: transform 1.4s cubic-bezier(0.62, 0.02, 0.18, 1);
+  }
+  .doors i:last-child {
+    right: 0;
+    left: auto;
+    background-image: url("../assets/metal/door-r.webp");
+    box-shadow: inset 1px 0 0 #0a0a0a, inset 2px 0 0 #fff5;
+    transform: translateX(101%);
+  }
+  .doors.shut i {
+    transform: none;
+  }
+  .doors.fast i {
+    transition-duration: 0.5s;
+  }
+  :global(html:not(.motion)) .doors {
+    display: none;
+  }
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 22px;
+    margin-top: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .controls button {
+    min-height: 44px;
+    text-transform: inherit;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  .play {
+    min-width: 3.4em;
+    text-align: left;
+  }
+  .lift {
+    width: 100%;
+    max-width: 560px;
+    justify-self: center;
+  }
+  h2 {
+    margin-bottom: 30px;
+    color: #4a4643;
+    font-size: clamp(2rem, 3.5vw, 3.3rem);
+    font-weight: 600;
+    line-height: 0.96;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 #ffffffb8, 0 2px 2px #ffffff5c, 0 -1px 1px #000000d9;
+  }
+  .card {
+    position: relative;
+    min-height: 190px;
+    margin-bottom: 24px;
+    padding: 28px 20px 14px;
+    background: url("../assets/metal/paper.webp") center / 100% 100%;
+    box-shadow: 0 1px 2px #0005, 0 12px 16px -8px #0007;
+    text-shadow: none;
+    transition: transform 0.6s var(--ease-soft), opacity 0.3s;
+  }
+  .wait .card {
+    opacity: 0;
+    transform: translateY(-34px) rotate(5deg);
+  }
+  .card .moon {
+    top: auto;
+    right: -20px;
+    bottom: -20px;
+    left: auto;
+    translate: none;
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 18px;
+  }
+  :global(.js) .entry:not(.on) {
+    display: none;
+  }
+  .entry > * {
+    grid-column: 1;
+    animation: fade 0.3s both;
+  }
+  h3 {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+  }
+  .entry p {
+    margin-bottom: 5px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .entry .tag {
+    margin: 2px 0 7px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .entry a {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    text-decoration: underline;
+    text-transform: uppercase;
+    text-underline-offset: 4px;
+  }
+  .entry .thumbs {
+    grid-column: 2;
+    grid-row: 1 / 9;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+  }
+  .thumbs button {
+    width: 40px;
+    height: 64px;
+    overflow: hidden;
+    background: #111;
+    opacity: 0.72;
+  }
+  .thumbs img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .thumbs [aria-pressed="true"] {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+  .panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px clamp(10px, 1.4vw, 24px);
+  }
+  .floor {
+    --dome: 58px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dome);
+    align-items: center;
+    gap: 8px;
+  }
+  .floor:nth-child(even) {
+    grid-template-columns: var(--dome) minmax(0, 1fr);
+  }
+  .floor:nth-child(even) .dome {
+    order: -1;
+  }
+  .name {
+    display: grid;
+    place-items: center;
+    min-height: 60px;
+    padding: 2px 14px 0;
+    border-radius: 32px;
+    background: linear-gradient(#c9c5bf, #dedad4);
+    box-shadow: inset 0 7px 8px -3px #000b, inset 0 2px 2px #0009, inset 5px 0 7px -4px #0006, inset -5px 0 7px -4px #0006,
+      inset 0 -3px 4px -1px #0004, 0 0 0 1.5px #6b6561, 0 2px 0 1.5px #fff9;
+    color: #37322e;
+    font: 700 clamp(0.8125rem, 1.08vw, 1.0625rem) / 1.02 var(--font-pill);
+    letter-spacing: 0.045em;
+    text-align: center;
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 #fff, 0 -1px 0 #0006;
+  }
+  .floor .dome {
+    width: var(--dome);
+    height: var(--dome);
+    color: #e9e4da;
+    font: 700 1.25rem / 1 var(--font-pill);
+    text-shadow: 0 -1px 1px #000, 0 0 3px #000;
+  }
+  .floor:hover .dome {
+    box-shadow: 0 0 0 2px #fff9;
+  }
+  .floor:active .dome {
+    scale: 0.92;
+  }
+  .floor[aria-pressed="true"] .dome {
+    box-shadow: 0 0 0 3px #ffeec9, 0 0 16px 4px var(--color-glow);
+    color: #ffe6ae;
+    text-shadow: 0 0 7px #ffcf70;
+  }
+  .finger {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 8;
+    width: 170px;
+    height: auto;
+    opacity: 0;
+    filter: drop-shadow(10px 18px 10px #0006);
+    pointer-events: none;
+  }
+  /* Without JavaScript the lift is a plain list of the eight projects. */
+  :global(html:not(.js)) :is(.viewer, .panel),
+  :global(html:not(.js)) .entry .thumbs {
+    display: none;
+  }
+  :global(html:not(.js)) .entry + .entry {
+    margin-top: 24px;
+  }
+
+  @media (max-width: 1180px) {
+    .reel {
+      height: min(64svh, 600px);
+    }
+    .show {
+      gap: 16px;
+    }
+    .entry .thumbs {
+      grid-template-columns: repeat(2, auto);
+    }
+  }
+  @media (max-width: 860px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 34px;
+      min-height: 0;
+      padding: 64px var(--spacing-gut) 40px;
+    }
+    .show {
+      gap: 12px;
+    }
+    .reel {
+      width: min(340px, 100% - 128px);
+      height: auto;
+    }
+    .finger {
+      display: none;
+    }
+  }
+  @media (max-width: 480px) {
+    .name {
+      padding-inline: 8px;
+      letter-spacing: 0.02em;
+    }
+    .panel {
+      gap: 10px 8px;
+    }
+    .floor {
+      --dome: 46px;
+      gap: 5px;
+    }
+    .controls {
+      gap: 14px;
+      font-size: 13px;
+    }
+    .entry {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .entry .thumbs {
+      grid-column: 1;
+      grid-row: auto;
+      display: flex;
+      flex-wrap: wrap;
+      margin: 6px 0;
+    }
+    .thumbs button {
+      width: 44px;
+      height: 70px;
+    }
+  }
+</style>

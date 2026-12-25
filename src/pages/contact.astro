@@ -1,9 +1,41 @@
 ---
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
-
-const summary = 'I am looking for an internship in UI/UX and interactive media.';
+import CopyEmail from '../components/CopyEmail.astro';
+import Facts from '../components/Facts.astro';
+import { email } from '../site';
 ---
-<Base title="Contact" description={summary}>
-  <PageHead title="Contact">{summary}<a class="block w-max underline" href="mailto:naimyfaqihah30@gmail.com">naimyfaqihah30@gmail.com</a></PageHead>
+<Base title="Contact" description="I am looking for an internship in UI/UX and interactive media.">
+  <section>
+    <h1 class="title"><a href={`mailto:${email}`}>{email}</a></h1>
+    <div class="action"><CopyEmail /></div>
+  </section>
+  <Facts
+    facts={[
+      ['Available', 'Internship, 15 March to 27 August 2027'],
+      ['Looking for', 'UI/UX design, interactive media, motion and graphic design'],
+      ['Based in', 'Johor Bahru, Johor'],
+      ['Languages', 'Bahasa Melayu (native), English (working proficiency)'],
+    ]}
+  />
 </Base>
+
+<style>
+  section {
+    padding-top: 204px;
+  }
+  h1 {
+    overflow-wrap: anywhere;
+  }
+  a:hover {
+    text-decoration: underline 3px;
+    text-underline-offset: 8px;
+  }
+  .action {
+    margin-top: 28px;
+  }
+  @media (max-width: 860px) {
+    section {
+      padding-top: 64px;
+    }
+  }
+</style>

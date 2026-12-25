@@ -7,15 +7,16 @@ interface Props {
 }
 const { id, data } = Astro.props.project;
 ---
-<article>
-  <a href={`/work/${id}/`} aria-labelledby={`${id}-title ${id}-go`}>
+<article data-lit>
+  <a href={`/work/${id}/`}>
     <div class="text">
-      <h2 id={`${id}-title`}>0{data.order} / {data.title}</h2>
+      <h2>0{data.order} / {data.title}</h2>
       <p>{data.summary}</p>
       <p class="scope">{data.scope}</p>
-      <span class="go"><span id={`${id}-go`}>{data.linkLabel}</span> <span aria-hidden="true">→</span></span>
+      <span class="go"><span>{data.linkLabel}</span> <span aria-hidden="true">→</span></span>
     </div>
     <Image
+      class="tone"
       src={data.cover}
       alt={data.coverAlt}
       widths={[400, 700, 1000, 1290]}
@@ -77,13 +78,6 @@ const { id, data } = Astro.props.project;
     width: 100%;
     aspect-ratio: 642 / 364;
     object-fit: cover;
-    filter: grayscale(1);
-    transition: filter 0.7s var(--ease-soft);
-  }
-  a:hover img,
-  a:focus-visible img,
-  .lit img {
-    filter: none;
   }
   @media (max-width: 860px) {
     article,
@@ -106,12 +100,3 @@ const { id, data } = Astro.props.project;
     }
   }
 </style>
-
-<script>
-  // Show colour on the row in the middle of the screen, since touch has no hover.
-  const observer = new IntersectionObserver(
-    (entries) => entries.forEach((e) => e.target.classList.toggle('lit', e.isIntersecting)),
-    { rootMargin: '-42% 0px' },
-  );
-  document.querySelectorAll('article').forEach((el) => observer.observe(el));
-</script>

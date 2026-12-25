@@ -1,0 +1,61 @@
+---
+import { email } from '../site';
+---
+<button type="button" data-copy={email}>Copy email</button>
+<div role="status"></div>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-copy]')!;
+  const status = document.querySelector<HTMLElement>('[role="status"]')!;
+  const email = button.dataset.copy!;
+  let timer: number;
+
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(email);
+      status.textContent = 'Email copied';
+    } catch {
+      status.textContent = email;
+    }
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (status.textContent = ''), 2600);
+  });
+</script>
+
+<style>
+  button {
+    position: relative;
+    min-height: 44px;
+    padding: 12px 0;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 8px;
+    height: 1.5px;
+    background: currentColor;
+  }
+  button:hover::after {
+    opacity: 0;
+  }
+  :global(html:not(.js)) button {
+    display: none;
+  }
+  div {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    z-index: 9;
+    max-width: calc(100vw - 32px);
+    padding: 14px 20px;
+    translate: -50%;
+    background: var(--color-ink);
+    color: #fff;
+  }
+  div:empty {
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>

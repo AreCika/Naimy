@@ -21,7 +21,7 @@ const alsoBuilt = [
     {projects.map((project) => <ProjectRow project={project} />)}
   </div>
   <section>
-    <h2>Also built</h2>
+    <h2 class="label">Also built</h2>
     <ul>
       {alsoBuilt.map(([name, text, tools]) => <li><h3>{name}</h3><p>{text}</p><p class="tools">{tools}</p></li>)}
     </ul>
@@ -38,11 +38,6 @@ const alsoBuilt = [
   }
   section {
     padding-top: 88px;
-  }
-  h2 {
-    font: 500 17px/1.4 var(--font-sans);
-    text-decoration: underline 1.5px;
-    text-underline-offset: 4px;
   }
   ul {
     margin-top: 36px;

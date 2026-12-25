@@ -4,8 +4,8 @@ interface Props {
 }
 ---
 <section>
-  <h1>{Astro.props.title}</h1>
-  <p><slot /></p>
+  <h1 class="title">{Astro.props.title}</h1>
+  <p class="lede"><slot /></p>
 </section>
 
 <style>
@@ -16,30 +16,19 @@ interface Props {
     padding-top: 204px;
   }
   h1 {
-    font: 500 58px/1 var(--font-heading);
-    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   p {
     max-width: 580px;
     padding-top: 46px;
-    font: 300 29px/1.28 var(--font-heading);
-    letter-spacing: -0.01em;
-    color: var(--color-grey);
-    text-wrap: pretty;
-    overflow-wrap: anywhere;
   }
   @media (max-width: 860px) {
     section {
       grid-template-columns: minmax(0, 1fr);
       padding-top: 64px;
     }
-    h1 {
-      font-size: clamp(38px, 11.4vw, 58px);
-    }
     p {
       padding-top: 28px;
-      font-size: 23px;
     }
   }
 </style>

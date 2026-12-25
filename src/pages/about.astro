@@ -1,9 +1,105 @@
 ---
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import PageHead from '../components/PageHead.astro';
+import CopyEmail from '../components/CopyEmail.astro';
+import Facts from '../components/Facts.astro';
+import portrait from '../assets/portrait.webp';
+import { email } from '../site';
 
 const summary = 'I study Computer Science (Interactive Media) at UTeM. Most of what I make is apps, motion and print.';
 ---
 <Base title="About" description={summary}>
-  <PageHead title="Hi, I’m Naimy Faqihah, interactive media student.">{summary}</PageHead>
+  <section class="intro">
+    <div>
+      <h1 class="title">Hi, I’m Naimy<br /> Faqihah, interactive<br /> media student.</h1>
+      <p class="lede">{summary}</p>
+      <p class="lede">I am available for internship from 15 March to 27 August 2027.</p>
+    </div>
+    <div data-lit>
+      <Image
+        class="portrait tone"
+        src={portrait}
+        alt="Portrait of Naimy"
+        widths={[422, 842]}
+        sizes="(max-width: 860px) calc(100vw - 48px), 422px"
+        loading="eager"
+      />
+    </div>
+  </section>
+  <div class="facts">
+    <Facts
+      facts={[
+        ['Main software', 'Figma, Photoshop, Illustrator, After Effects, Premiere, Lightroom, CapCut, Canva', 'Flutter, Firebase, Unity'],
+        ['Education', 'Bachelor of Computer Science (Interactive Media) with Honours, UTeM. 2024 to present, CGPA 3.62', 'Diploma in Information Technology, UTeM. 2020 to 2024, CGPA 3.80'],
+        ['Experience', 'Marketing Intern, itgeeks, 2023. Graphic design and digital content.'],
+        ['Leadership', 'Project Director, LCXPO2025 Les’ Copaque. Secretary, UTeM Sport Business Club. Media Crew, UTeM Esports Club.'],
+        ['Recognition', 'Adobe Certified Professional (Photoshop). Best Video Award, AniFood Industry SULAM project.'],
+      ]}
+    />
+  </div>
+  <section class="hire">
+    <p>I am looking for an internship<br /> in UI/UX and interactive media</p>
+    <div>
+      <p>{email}</p>
+      <div class="action"><CopyEmail /></div>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: 698fr 422fr;
+    align-items: start;
+    padding-top: 204px;
+  }
+  .lede {
+    max-width: 570px;
+    margin-top: 36px;
+    font-size: 28px;
+  }
+  h1 + .lede {
+    margin-top: 42px;
+  }
+  .portrait {
+    width: 100%;
+    aspect-ratio: 421 / 588;
+    object-fit: cover;
+    object-position: 50% 20%;
+  }
+  .facts {
+    border-bottom: 1.5px solid var(--color-rule);
+  }
+  .hire {
+    display: grid;
+    grid-template-columns: 671fr 449fr;
+    padding-top: 64px;
+  }
+  .hire p {
+    font: 400 30px/1.2 var(--font-heading);
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+  .action {
+    margin-top: 6px;
+  }
+  @media (max-width: 860px) {
+    .intro,
+    .hire {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .intro {
+      gap: 48px;
+      padding-top: 64px;
+    }
+    .lede {
+      font-size: 23px;
+    }
+    .hire {
+      gap: 24px;
+    }
+    .hire p {
+      font-size: 25px;
+    }
+  }
+</style>

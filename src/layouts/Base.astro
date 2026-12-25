@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import { email } from '../site';
 
 interface Props {
   title: string;
@@ -25,7 +26,7 @@ const { title, description } = Astro.props;
       <main id="main" tabindex="-1"><slot /></main>
       <footer>
         <span class="text-blue">© 2026 Naimy Faqihah</span>
-        <a class="email" href="/contact/">Email</a>
+        <a class="email" href={`mailto:${email}`}>Email</a>
         <p>
           Layout based on <a href="https://www.figma.com/community/file/829474905036527548">“Portfolio Website Sample” by Feyza Okumus</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted.
         </p>
@@ -33,6 +34,15 @@ const { title, description } = Astro.props;
     </div>
   </body>
 </html>
+
+<script>
+  // Show colour on what sits mid-screen, since touch has no hover.
+  const observer = new IntersectionObserver(
+    (entries) => entries.forEach((e) => e.target.classList.toggle('lit', e.isIntersecting)),
+    { rootMargin: '-42% 0px' },
+  );
+  document.querySelectorAll('[data-lit]').forEach((el) => observer.observe(el));
+</script>
 
 <style>
   .skip {

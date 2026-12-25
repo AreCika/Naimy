@@ -53,6 +53,43 @@
   }
 }
 
+@layer components {
+  .title {
+    font: 500 58px/1 var(--font-heading);
+    letter-spacing: -0.03em;
+  }
+  .lede {
+    font: 300 29px/1.28 var(--font-heading);
+    letter-spacing: -0.01em;
+    color: var(--color-grey);
+    text-wrap: pretty;
+  }
+  @media (max-width: 860px) {
+    .title {
+      font-size: clamp(38px, 11.4vw, 58px);
+    }
+    .lede {
+      font-size: 23px;
+    }
+  }
+  .label {
+    font: 500 17px/1.4 var(--font-sans);
+    text-decoration: underline 1.5px;
+    text-underline-offset: 4px;
+  }
+  /* Grey picture that turns to colour on hover, on focus, or mid-screen. */
+  .tone {
+    filter: grayscale(1);
+    transition: filter 0.7s var(--ease-soft);
+  }
+  .tone:hover,
+  a:hover .tone,
+  a:focus-visible .tone,
+  .lit .tone {
+    filter: none;
+  }
+}
+
 @utility wrap {
   width: min(1120px, 100% - 48px);
   margin-inline: auto;

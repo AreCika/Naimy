@@ -108,10 +108,11 @@ const shots = await Promise.all(
 
 <style>
   .cameras {
+    /* Sized so that the next camera is always cut off by the edge of the screen. */
+    --width: min(19.5vw, max(30svh, 15.4vw), 300px);
     position: relative;
   }
   .row {
-    --width: min(21vw, 30svh, 300px);
     display: flex;
     align-items: flex-start;
     gap: clamp(34px, 4.6vw, 84px);
@@ -181,7 +182,7 @@ const shots = await Promise.all(
   }
   .cameras > .arrow {
     position: absolute;
-    top: calc(100px + min(21vw, 30svh, 300px) * 0.6);
+    top: calc(100px + var(--width) * 0.6);
     z-index: 4;
     left: var(--spacing-gut);
   }
@@ -190,8 +191,10 @@ const shots = await Promise.all(
     left: auto;
   }
   @media (max-width: 860px) {
-    .row {
+    .cameras {
       --width: min(56vw, 300px);
+    }
+    .row {
       gap: 30px;
       padding: 60px 20vw 0;
     }

@@ -14,9 +14,8 @@ for (const width of [390, 768, 1440]) {
   test.describe(`${width}px`, () => {
     test.use({ viewport: { width, height: 844 } });
 
-    for (const [path, notes] of pages.flatMap((path) => [[path, 'off'], [path, 'on']])) {
-      test(`${path} is sound with notes ${notes}`, async ({ page }) => {
-        await page.addInitScript((value) => localStorage.setItem('notes', value), notes);
+    for (const path of pages) {
+      test(`${path} is sound`, async ({ page }) => {
         const errors: string[] = [];
         page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
         page.on('pageerror', (e) => errors.push(e.message));
@@ -36,11 +35,6 @@ for (const width of [390, 768, 1440]) {
           expect((await img.getAttribute('alt'))?.trim()).toBeTruthy();
         }
         await expect(page.locator('img:not([alt])')).toHaveCount(0);
-        const shown = await page.locator('.note:visible').count();
-        if (notes === 'on') expect(shown).toBeGreaterThanOrEqual(3);
-        else expect(shown).toBe(0);
-        await expect(page.locator('a .note')).toHaveCount(0);
-
         expect(errors).toEqual([]);
       });
     }
@@ -618,44 +612,15 @@ test.describe('motion switch', () => {
   }
 });
 
-for (const width of [390, 861, 1440]) {
-  test(`the notes button in the header works, and is remembered, at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/');
-    const button = page.getByRole('button', { name: 'HCI notes', exact: true });
-    const notes = page.locator('.note');
-    const press = async () => {
-      if (width === 390) await page.locator('#menu-button').click();
-      await button.click();
-      if (width === 390) await page.keyboard.press('Escape');
-    };
-    if (width === 390) {
-      await expect(page.locator('#notes-button')).toBeHidden();
-      await page.locator('#menu-button').click();
-    }
-    await expect(page.locator('#notes-button')).toHaveCount(1);
-    await expect(button).toHaveAttribute('aria-pressed', 'false');
-    // After Sound: below it on phones, beside it on wide screens.
-    const [sound, own] = [(await page.locator('#sound-button').boundingBox())!, (await button.boundingBox())!];
-    if (width === 390) expect(own.y).toBeGreaterThan(sound.y);
-    else expect([own.x > sound.x, own.y]).toEqual([true, sound.y]);
-    if (width === 390) await page.keyboard.press('Escape');
-
-    await expect(notes.first()).toBeHidden();
-    await press();
-    for (const note of await notes.all()) await expect(note).toBeVisible();
-    const pressed = page.locator('#notes-button');
-    await expect(pressed).toHaveAttribute('aria-pressed', 'true');
-    await expect(pressed).toHaveCSS('color', 'rgb(38, 38, 176)');
-    await expect(pressed).toHaveCSS('text-decoration-line', 'underline');
-    await page.goto('/playground/');
-    await expect(page.getByText('Affordance, error recovery.')).toBeVisible();
-    await expect(pressed).toHaveAttribute('aria-pressed', 'true');
-    await press();
-    for (const note of await notes.all()) await expect(note).toBeHidden();
-    await expect(pressed).toHaveAttribute('aria-pressed', 'false');
-  });
-}
+test('no page has an HCI note or its button', async ({ page }) => {
+  // The choice an earlier visitor may still have saved.
+  await page.addInitScript(() => localStorage.setItem('notes', 'on'));
+  for (const path of [...pages, '/no-such-page']) {
+    await page.goto(path);
+    await expect(page.locator('.note, #notes-button, html.notes'), path).toHaveCount(0);
+    expect(await page.content(), path).not.toContain('HCI');
+  }
+});
 
 test('every page has the same footer, with no credit line', async ({ page }) => {
   for (const path of [...pages, '/no-such-page']) {
@@ -670,13 +635,11 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
   const page = await context.newPage();
   for (const path of pages) {
     await page.goto(`http://localhost:4321${path}`);
-    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li, summary):not(.note, dialog *, [aria-hidden], details:not([open]) div *)').all()) {
+    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li, summary):not(dialog *, [aria-hidden], details:not([open]) div *)').all()) {
       await expect(text).toBeVisible();
       expect(await text.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     }
     await expect(page.locator('#motion-button')).toBeHidden();
-    await expect(page.locator('#notes-button')).toBeHidden();
-    await expect(page.locator('.note:visible')).toHaveCount(0);
   }
   await page.goto('http://localhost:4321/');
   for (const name of ['#copy', '#play-music', '.music']) await expect(page.locator(name)).toBeHidden();
@@ -1299,6 +1262,21 @@ test.describe('cameras', () => {
     });
   }
 
+  for (const [width, ...heights] of [[390, 667, 844], [861, 768, 900], [1024, 768, 900], [1366, 650, 768, 900], [1440, 700, 844, 900]]) {
+    test(`at least 40px of the next camera shows at ${width}px`, async ({ page }) => {
+      for (const height of heights) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        const shows = await page.locator('.camera').evaluateAll((all) => {
+          const boxes = all.map((el) => el.getBoundingClientRect());
+          // With a scrollbar beside the page, and with one that takes no room.
+          return [all[0].parentElement!.getBoundingClientRect().right, innerWidth].map((edge) => edge - boxes.find((box) => box.right > edge)!.left);
+        });
+        expect(Math.min(...shows), `${width} x ${height}`).toBeGreaterThanOrEqual(40);
+      }
+    });
+  }
+
   test('a drag moves the row and is not a press', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -1823,10 +1801,9 @@ test.describe('accessibility', () => {
     (await new AxeBuilder({ page }).analyze()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)]);
 
   for (const width of [390, 1440]) {
-    for (const [path, notes] of pages.flatMap((path) => [[path, 'off'], [path, 'on']])) {
-      test(`axe finds nothing on ${path} at ${width}px with notes ${notes}`, async ({ page }) => {
+    for (const path of pages) {
+      test(`axe finds nothing on ${path} at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.addInitScript((value) => localStorage.setItem('notes', value), notes);
         await page.goto(path);
         expect(await problems(page)).toEqual([]);
       });

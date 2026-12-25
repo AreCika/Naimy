@@ -5,7 +5,6 @@ import Cameras from '../components/Cameras.astro';
 import Contact from '../components/Contact.astro';
 import Lift from '../components/Lift.astro';
 import Music from '../components/Music.astro';
-import Note from '../components/Note.astro';
 import Opening from '../components/Opening.astro';
 import Places from '../components/Places.astro';
 import Prints from '../components/Prints.astro';
@@ -18,38 +17,14 @@ const summary = 'Naimy Faqihah studies interactive media at Universiti Teknikal 
 <Base title="Portfolio" description={summary}>
   <Fragment slot="wide">
     <Opening projects={projects} />
-    <div class="wrap">
-      <Note title="Match between system and real world">The first lines say who Naimy is and what Naimy makes, in plain words.</Note>
-      <Note title="User control and freedom">The music only starts when you press play. You can move the card or close it.</Note>
-    </div>
     <Prints />
     <Lift />
-    <div class="wrap">
-      <Note title="Metaphor">Each project is a floor. People already know how a lift works, so there is nothing to learn.</Note>
-      <Note title="Feedback">The button you press lights up, the doors close, and they open on the next project.</Note>
-      <Note title="Fitts's law">The name beside each number is part of the button, so the target is large and easy to hit.</Note>
-    </div>
     <Cameras />
-    <div class="wrap">
-      <Note title="Affordance">The next camera is cut off at the edge, so you can tell the row keeps going.</Note>
-    </div>
     <Results />
-    <div class="wrap">
-      <Note title="Chunking">The results are grouped under short labels, so a recruiter can find things quickly.</Note>
-    </div>
     <Places />
-    <div class="wrap">
-      <Note title="Natural mapping">Each pin is where the place is on the map, so you can find it without reading a list.</Note>
-    </div>
     <About />
     <Skills />
-    <div class="wrap">
-      <Note title="Progressive disclosure">One group is open at a time, so the list stays short.</Note>
-    </div>
     <Contact />
-    <div class="wrap">
-      <Note title="Feedback, error prevention">Copying the address avoids typing mistakes, and a short message tells you it worked.</Note>
-    </div>
     <Music />
   </Fragment>
 </Base>

@@ -1,6 +1,5 @@
 ---
 import { Image } from 'astro:assets';
-import Note from '../Note.astro';
 import Section from '../Section.astro';
 import flow from '../../assets/bb-flow.webp';
 import style from '../../assets/bb-style.webp';
@@ -42,7 +41,6 @@ const first = screens[0];
           <button type="button" class="pill" aria-pressed={String(name === first.name)} data-text={text} data-wire={wire.src} data-final={final.src}>{name}</button>
         ))}
       </div>
-      <Note title="Direct manipulation, feedback">The picture follows your finger or cursor. It's a real slider, so the arrow keys work too.</Note>
     </div>
   </div>
 </Section>

@@ -1,0 +1,117 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+const { id, data } = Astro.props.project;
+---
+<article>
+  <a href={`/work/${id}/`} aria-labelledby={`${id}-title ${id}-go`}>
+    <div class="text">
+      <h2 id={`${id}-title`}>0{data.order} / {data.title}</h2>
+      <p>{data.summary}</p>
+      <p class="scope">{data.scope}</p>
+      <span class="go"><span id={`${id}-go`}>{data.linkLabel}</span> <span aria-hidden="true">→</span></span>
+    </div>
+    <Image
+      src={data.cover}
+      alt={data.coverAlt}
+      widths={[400, 700, 1000, 1290]}
+      sizes="(max-width: 860px) calc(100vw - 48px), 645px"
+      loading={data.order === 1 ? 'eager' : 'lazy'}
+    />
+  </a>
+</article>
+
+<style>
+  article {
+    margin-top: 118px;
+    padding-bottom: 106.5px;
+    border-bottom: 1.5px solid var(--color-rule);
+  }
+  article:first-of-type {
+    margin-top: 88px;
+  }
+  /* Keep translate, transform and position off this link: they shrink its click area. */
+  a {
+    display: grid;
+    grid-template-columns: 475fr 645fr;
+  }
+  a:focus-visible {
+    outline-offset: 8px;
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-right: 88px;
+  }
+  h2 {
+    font: 500 16px/1.4 var(--font-sans);
+    text-transform: uppercase;
+  }
+  p {
+    max-width: 365px;
+    margin-top: 21px;
+    font-size: 17px;
+    line-height: 1.36;
+  }
+  .scope {
+    max-width: 250px;
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--color-grey);
+  }
+  .go {
+    margin-top: auto;
+    padding-top: 24px;
+    font-weight: 500;
+  }
+  .go span:first-child {
+    text-decoration: underline 1.5px;
+    text-underline-offset: 4px;
+  }
+  img {
+    width: 100%;
+    aspect-ratio: 642 / 364;
+    object-fit: cover;
+    filter: grayscale(1);
+    transition: filter 0.7s var(--ease-soft);
+  }
+  a:hover img,
+  a:focus-visible img,
+  .lit img {
+    filter: none;
+  }
+  @media (max-width: 860px) {
+    article,
+    article:first-of-type {
+      margin-top: 52px;
+      padding-bottom: 50.5px;
+    }
+    a {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+    .text {
+      padding: 0;
+    }
+    .go {
+      padding-top: 20px;
+    }
+    img {
+      order: -1;
+    }
+  }
+</style>
+
+<script>
+  // Show colour on the row in the middle of the screen, since touch has no hover.
+  const observer = new IntersectionObserver(
+    (entries) => entries.forEach((e) => e.target.classList.toggle('lit', e.isIntersecting)),
+    { rootMargin: '-42% 0px' },
+  );
+  document.querySelectorAll('article').forEach((el) => observer.observe(el));
+</script>

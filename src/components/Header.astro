@@ -1,0 +1,213 @@
+---
+const links = [
+  ['/', 'Work'],
+  ['/about/', 'About'],
+  ['/playground/', 'Playground'],
+  ['/contact/', 'Contact'],
+];
+const path = Astro.url.pathname;
+const current = (href: string) =>
+  path === href ? 'page' : href === '/' && path.startsWith('/work/') ? 'true' : undefined;
+---
+<header id="header">
+  <a class="logo" href="/" aria-label="nf. Naimy, home">nf.</a>
+  <button id="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+    <i></i><i></i>
+  </button>
+  <nav id="menu" aria-label="Main">
+    <ul>
+      {links.map(([href, label]) => <li><a href={href} aria-current={current(href)}>{label}</a></li>)}
+    </ul>
+  </nav>
+</header>
+
+<script>
+  const root = document.documentElement;
+  const header = document.querySelector<HTMLElement>('#header')!;
+  const button = document.querySelector<HTMLButtonElement>('#menu-button')!;
+  const behind = document.querySelectorAll<HTMLElement>('.skip, main, footer');
+  const isOpen = () => root.classList.contains('menu-open');
+
+  function setMenu(open: boolean) {
+    root.classList.toggle('menu-open', open);
+    button.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    behind.forEach((el) => (el.inert = open));
+  }
+
+  button.addEventListener('click', () => setMenu(!isOpen()));
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    setMenu(false);
+    button.focus();
+  });
+  matchMedia('(min-width: 861px)').addEventListener('change', (e) => e.matches && setMenu(false));
+  // The browser can restore this page as it was left, so leave it closed.
+  addEventListener('pagehide', () => setMenu(false));
+
+  let lastY = scrollY;
+  function onScroll() {
+    const y = Math.max(0, scrollY);
+    const edge = innerWidth > 860 ? 88 : 10;
+    header.classList.toggle('scrolled', y > edge);
+    if (Math.abs(y - lastY) > 4 || y < edge) {
+      header.classList.toggle('hidden-up', y > lastY && y > edge + 160);
+      lastY = y;
+    }
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+</script>
+
+<style>
+  header {
+    position: sticky;
+    top: -88px;
+    z-index: 6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 104px;
+    transition: transform 0.45s var(--ease-soft);
+  }
+  header::before {
+    content: "";
+    position: absolute;
+    inset: 76px calc(50% - 50vw) -8px;
+    z-index: -1;
+    background: rgb(247 247 247 / 0.88);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  header.scrolled::before {
+    opacity: 1;
+  }
+  header.hidden-up {
+    transform: translateY(-90px);
+  }
+  header:has(:focus-visible) {
+    transform: none;
+  }
+  .logo {
+    padding: 8px 0;
+    font: 500 32px/1 var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 34px;
+    font: 500 16px/1 var(--font-heading);
+  }
+  li a {
+    position: relative;
+    display: block;
+    padding: 14px 0;
+  }
+  li a:hover::after,
+  li a[aria-current]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 8px;
+    height: 1.5px;
+    background: currentColor;
+  }
+  button {
+    display: none;
+  }
+
+  @media (max-width: 860px) {
+    header {
+      position: static;
+      flex-wrap: wrap;
+      padding: 14px 0;
+    }
+    ul {
+      column-gap: 20px;
+    }
+    :global(.js) header {
+      position: sticky;
+      top: 0;
+      flex-wrap: nowrap;
+    }
+    header::before {
+      inset: 0 calc(50% - 50vw);
+    }
+    :global(.js) .logo {
+      position: relative;
+      z-index: 3;
+    }
+    :global(.js) button {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      margin-right: -12px;
+      cursor: pointer;
+    }
+    i {
+      position: absolute;
+      width: 26px;
+      height: 2px;
+      background: var(--color-ink);
+      transition: transform 0.45s var(--ease-soft);
+    }
+    i:first-child {
+      transform: translateY(-4.5px);
+    }
+    i:last-child {
+      transform: translateY(4.5px);
+    }
+    [aria-expanded="true"] i:first-child {
+      transform: rotate(45deg);
+    }
+    [aria-expanded="true"] i:last-child {
+      transform: rotate(-45deg);
+    }
+
+    :global(.js) nav {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      padding: 80px 24px 120px;
+      overflow-y: auto;
+      background: var(--color-paper);
+      visibility: hidden;
+    }
+    :global(.js) ul {
+      display: grid;
+      gap: 4px;
+      margin-block: auto;
+      font-size: clamp(40px, 13vw, 64px);
+      letter-spacing: -0.03em;
+    }
+    :global(.js) li a {
+      width: max-content;
+      padding: 12px 0;
+    }
+    :global(.js) li a::after {
+      bottom: 6px;
+      height: 3px;
+    }
+    :global(.menu-open) nav {
+      visibility: visible;
+    }
+    /* A transform here would trap the fixed menu inside the header. */
+    :global(.menu-open) header {
+      transform: none;
+      transition: none;
+    }
+    :global(html.menu-open) {
+      overflow: hidden;
+    }
+  }
+  @media (max-width: 480px) {
+    .logo {
+      font-size: 28px;
+    }
+  }
+</style>

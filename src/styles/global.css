@@ -1,1 +1,59 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/inter";
+
+@theme static {
+  --color-paper: #f7f7f7;
+  --color-ink: #161616;
+  --color-grey: #4b4b4b;
+  --color-rule: #5f5f5f;
+  --color-blue: #2626b0;
+  --font-heading: "DM Sans Variable", sans-serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-gutter: stable;
+    background: var(--color-paper);
+  }
+  body {
+    color: var(--color-ink);
+    font: 400 16px/1.4 var(--font-sans);
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url("../assets/bg-wide.webp") center / cover;
+  }
+  @media (orientation: portrait) {
+    body::before {
+      background-image: url("../assets/bg-tall.webp");
+    }
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-blue);
+    outline-offset: 4px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+    }
+  }
+}
+
+@utility wrap {
+  width: min(1120px, 100% - 48px);
+  margin-inline: auto;
+}

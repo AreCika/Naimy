@@ -1,9 +1,10 @@
 ---
 interface Props {
   title: string;
+  compact?: boolean;
 }
 ---
-<section>
+<section class:list={{ compact: Astro.props.compact }}>
   <h1 class="title">{Astro.props.title}</h1>
   <p class="lede"><slot /></p>
 </section>
@@ -30,5 +31,11 @@ interface Props {
     p {
       padding-top: 28px;
     }
+  }
+  .compact {
+    padding-top: 48px;
+  }
+  .compact p {
+    padding-top: 8px;
   }
 </style>

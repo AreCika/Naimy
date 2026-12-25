@@ -1,0 +1,98 @@
+---
+import { Image } from 'astro:assets';
+import Section from '../Section.astro';
+import cover from '../../assets/mg-cover.webp';
+import welcome from '../../assets/mg-p1.webp';
+import fearless from '../../assets/mg-p34.webp';
+import grid from '../../assets/mg-p5.webp';
+import stare from '../../assets/mg-p6.webp';
+import back from '../../assets/mg-back.webp';
+
+const pages = [
+  { src: cover, alt: 'Front cover, Urban Modest Chic' },
+  { src: welcome, alt: 'Welcome page' },
+  { src: fearless, alt: 'Fearless spread, pages 3 and 4' },
+  { src: grid, alt: 'Off the grid page' },
+  { src: stare, alt: 'Stop and stare page' },
+  { src: back, alt: 'Back cover, See you outside' },
+];
+---
+<Section title="Idea">
+  <p class="big">Bold type, street photos and torn paper, for a magazine about modest streetwear.</p>
+</Section>
+
+<Section title="Pages">
+  <div class="strip" tabindex="0" role="group" aria-label="Magazine pages">
+    {pages.map(({ src, alt }) => <Image src={src} alt={alt} />)}
+  </div>
+  <div class="controls">
+    <button type="button" aria-label="Previous page">←</button>
+    <button type="button" aria-label="Next page">→</button>
+  </div>
+</Section>
+
+<Section title="Type and colour">
+  <p class="big">Anton for titles, Instrument Serif for quotes, Archivo for text and Caveat for notes.</p>
+  <p>Red leads. Black and paper white keep it clean.</p>
+</Section>
+
+<script>
+  const strip = document.querySelector<HTMLElement>('.strip')!;
+  const [previous, next] = document.querySelectorAll('.controls button');
+  const lefts = () => [...strip.children].map((page) => (page as HTMLElement).offsetLeft);
+
+  previous.addEventListener('click', () =>
+    strip.scrollTo({ left: lefts().findLast((left) => left < strip.scrollLeft - 1) ?? 0 }),
+  );
+  next.addEventListener('click', () =>
+    strip.scrollTo({ left: lefts().find((left) => left > strip.scrollLeft + 1) }),
+  );
+</script>
+
+<style>
+  .strip {
+    position: relative;
+    display: flex;
+    gap: 20px;
+    margin-top: 36px;
+    padding-bottom: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink) transparent;
+  }
+  .strip img {
+    flex: none;
+    width: auto;
+    max-width: none;
+    height: min(620px, 70vh);
+    scroll-snap-align: start;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  button {
+    width: 48px;
+    height: 48px;
+    border: 1.5px solid var(--color-ink);
+    font-size: 20px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .strip {
+      scroll-behavior: smooth;
+    }
+  }
+  @media (max-width: 860px) {
+    /* Sized from the width so the next page still peeks in on small phones. */
+    .strip img {
+      height: min(440px, 100vw);
+    }
+  }
+</style>

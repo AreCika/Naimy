@@ -9,6 +9,7 @@ const projects = defineCollection({
       title: z.string(),
       order: z.number(),
       summary: z.string(),
+      intro: z.string(),
       scope: z.string(),
       cover: image(),
       coverAlt: z.string(),

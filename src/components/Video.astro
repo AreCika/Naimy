@@ -1,0 +1,23 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'video'> {
+  src: string;
+  poster: string;
+  'aria-label': string;
+}
+---
+<video muted loop playsinline preload="none" {...Astro.props}></video>
+
+<script>
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const observer = new IntersectionObserver((entries) =>
+    entries.forEach(({ target, isIntersecting }) => {
+      const video = target as HTMLVideoElement;
+      // The poster stays up if the browser refuses to play.
+      if (isIntersecting && !still.matches) video.play().catch(() => {});
+      else video.pause();
+    }),
+  );
+  document.querySelectorAll('video').forEach((video) => observer.observe(video));
+</script>

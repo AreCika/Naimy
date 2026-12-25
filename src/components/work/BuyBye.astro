@@ -1,0 +1,215 @@
+---
+import { Image } from 'astro:assets';
+import Section from '../Section.astro';
+import flow from '../../assets/bb-flow.webp';
+import style from '../../assets/bb-style.webp';
+import signupWire from '../../assets/bb-signup-w.webp';
+import signupFinal from '../../assets/bb-signup-f.webp';
+import shoppingWire from '../../assets/bb-shopping-w.webp';
+import shoppingFinal from '../../assets/bb-shopping-f.webp';
+import receiptWire from '../../assets/bb-receipt-w.webp';
+import receiptFinal from '../../assets/bb-receipt-f.webp';
+
+const screens = [
+  { name: 'Sign up', text: 'Each field has its label above it. The password rule shows before you type, and the eye icon lets you check what you typed.', wire: signupWire, final: signupFinal },
+  { name: 'Shopping', text: 'The last scans, the subtotal and Checkout share one screen, so the total is always in view.', wire: shoppingWire, final: shoppingFinal },
+  { name: 'Receipt', text: 'The whole order can be checked line by line before paying.', wire: receiptWire, final: receiptFinal },
+];
+const first = screens[0];
+---
+<Section title="Problem">
+  <p class="big">Supermarket queues are slow, even when you only have a few items.</p>
+  <p>BuyBye lets shoppers add each item to their cart as they walk and see the running total before they pay.</p>
+</Section>
+
+<Section title="Wireframe to final">
+  <p class="big">Drag across the phone to see each screen go from wireframe to final design.</p>
+  <div class="compare">
+    <div class="phone">
+      <img class="final" src={first.final.src} alt={`${first.name} final design`} width="640" height="1385" loading="lazy" />
+      <img class="wire" src={first.wire.src} alt={`${first.name} wireframe`} width="640" height="1385" loading="lazy" />
+      <span class="bar" aria-hidden="true">↔</span>
+      <input type="range" value="50" aria-label="Show more wireframe or more final design" aria-valuetext="50% wireframe" />
+    </div>
+    <div>
+      <div aria-live="polite">
+        <h3>{first.name}</h3>
+        <p class="text">{first.text}</p>
+      </div>
+      <div class="screens" role="group" aria-label="Choose a screen">
+        {screens.map(({ name, text, wire, final }) => (
+          <button type="button" aria-pressed={String(name === first.name)} data-text={text} data-wire={wire.src} data-final={final.src}>{name}</button>
+        ))}
+      </div>
+    </div>
+  </div>
+</Section>
+
+<Section title="Five steps">
+  <p class="big">Five clear steps take shoppers from the first barcode to payment.</p>
+  <div class="flow" tabindex="0" role="group" aria-label="Five app screens, scrolls sideways on small screens">
+    <Image src={flow} alt="Five app screens in order: Start, Scan, Check, Review and Pay" />
+  </div>
+</Section>
+
+<Section title="Style guide">
+  <p class="big">One font, one green family and one icon set across all 17 screens.</p>
+  <Image class="guide" src={style} alt="Style guide with buttons, Poppins type, colour palette, inputs and icons" />
+</Section>
+
+<script>
+  const compare = document.querySelector<HTMLElement>('.compare')!;
+  const phone = compare.querySelector<HTMLElement>('.phone')!;
+  const slider = compare.querySelector('input')!;
+  const buttons = compare.querySelectorAll('button');
+
+  function slide() {
+    phone.style.setProperty('--x', `${slider.value}%`);
+    slider.setAttribute('aria-valuetext', `${slider.value}% wireframe`);
+  }
+  slider.addEventListener('input', slide);
+  // Firefox keeps the old value on reload.
+  slide();
+
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      const name = button.textContent!;
+      const wire = phone.querySelector<HTMLImageElement>('.wire')!;
+      const final = phone.querySelector<HTMLImageElement>('.final')!;
+      wire.src = button.dataset.wire!;
+      wire.alt = `${name} wireframe`;
+      final.src = button.dataset.final!;
+      final.alt = `${name} final design`;
+      compare.querySelector('h3')!.textContent = name;
+      compare.querySelector('.text')!.textContent = button.dataset.text!;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    }),
+  );
+</script>
+
+<style>
+  .compare {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 72px;
+    align-items: center;
+  }
+  .phone {
+    position: relative;
+    aspect-ratio: 640 / 1385;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 26px;
+    overflow: hidden;
+  }
+  .phone img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .wire {
+    clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0);
+  }
+  .bar {
+    position: absolute;
+    top: 50%;
+    left: var(--x, 50%);
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: var(--color-ink);
+    color: #fff;
+    font-size: 18px;
+  }
+  .bar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 2px;
+    height: 200vh;
+    background: var(--color-ink);
+  }
+  /* iOS drags only from the thumb, so the thumb is as tall as the phone.
+     Half a thumb of overhang each side keeps its centre on the bar. */
+  input {
+    position: absolute;
+    inset: 0 -22px;
+    width: calc(100% + 44px);
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  input::-webkit-slider-runnable-track {
+    height: 100%;
+  }
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: 44px;
+    height: 100%;
+  }
+  input::-moz-range-thumb {
+    width: 44px;
+    height: 100%;
+    border: 0;
+  }
+  .phone:has(:focus-visible) {
+    outline: 3px solid var(--color-blue);
+    outline-offset: 4px;
+  }
+  h3 {
+    font-weight: 500;
+    font-size: 17px;
+  }
+  .text {
+    max-width: 420px;
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  .screens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 28px;
+  }
+  button {
+    height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid var(--color-ink);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.25s, color 0.25s;
+  }
+  button:hover,
+  button[aria-pressed="true"] {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .flow {
+    overflow-x: auto;
+  }
+  .flow img {
+    width: 100%;
+  }
+  .guide {
+    width: min(720px, 100%);
+  }
+  @media (max-width: 860px) {
+    .compare {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .phone {
+      width: min(300px, 100%);
+    }
+    .flow img {
+      width: 860px;
+      max-width: none;
+    }
+  }
+</style>

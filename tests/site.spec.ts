@@ -41,7 +41,7 @@ for (const width of [390, 768, 1440]) {
     for (const path of pages.slice(4)) {
       test(`picture opens ${path}`, async ({ page }) => {
         await page.goto('/');
-        await page.locator(`a[href="${path}"] img`).click();
+        await page.locator(`a[href="${path}"] :is(img, video)`).click();
         await expect(page).toHaveURL(path);
       });
     }
@@ -163,6 +163,121 @@ test('every internal link returns 200', async ({ page, request }) => {
       links.add(href);
     }
   }
-  expect([...links].sort()).toEqual([...pages].sort());
+  expect([...links].sort()).toEqual([...pages, '/naimy-resume.pdf'].sort());
   for (const href of links) expect((await request.get(href)).status(), href).toBe(200);
 });
+
+test.describe('case studies', () => {
+  test('the slider moves by drag and by arrow keys', async ({ page }) => {
+    await page.goto('/work/buybye/');
+    const slider = page.getByRole('slider');
+    const phone = page.locator('.phone');
+    await phone.scrollIntoViewIfNeeded();
+    await expect(slider).toHaveValue('50');
+    const wireEdge = () => page.locator('.wire').evaluate((el) => getComputedStyle(el).clipPath);
+    const before = await wireEdge();
+
+    const box = (await phone.boundingBox())!;
+    const y = box.y + 100;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, y, { steps: 5 });
+    await page.mouse.up();
+    const dragged = Number(await slider.inputValue());
+    expect(Math.abs(dragged - 80)).toBeLessThanOrEqual(1);
+    expect(await wireEdge()).not.toBe(before);
+
+    await slider.press('ArrowLeft');
+    await expect(slider).toHaveValue(String(dragged - 1));
+    await expect(slider).toHaveAttribute('aria-valuetext', `${dragged - 1}% wireframe`);
+  });
+
+  test('the three buttons change the pictures and the text', async ({ page }) => {
+    await page.goto('/work/buybye/');
+    const seen = new Set<string>();
+    for (const [name, text] of [
+      ['Shopping', 'The last scans'],
+      ['Receipt', 'The whole order'],
+      ['Sign up', 'Each field'],
+    ]) {
+      const button = page.getByRole('button', { name, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.screens [aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.locator('.compare h3')).toHaveText(name);
+      await expect(page.locator('.compare .text')).toContainText(text);
+      for (const alt of [`${name} wireframe`, `${name} final design`]) {
+        const picture = page.getByAltText(alt, { exact: true });
+        await expect.poll(() => picture.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+        seen.add((await picture.getAttribute('src'))!);
+      }
+    }
+    expect(seen.size).toBe(6);
+  });
+
+  for (const width of [390, 1440]) {
+    test(`the gallery buttons move one page at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/work/urban/');
+      const strip = page.locator('.strip');
+      await strip.scrollIntoViewIfNeeded();
+      const atEdge = () =>
+        strip.evaluate((el) => [...el.children].findIndex((p) => Math.abs((p as HTMLElement).offsetLeft - el.scrollLeft) < 2));
+      const peeking = await strip.evaluate((el) =>
+        [...el.children].some((p) => {
+          const { left, right } = p.getBoundingClientRect();
+          const edge = el.getBoundingClientRect().right;
+          return left < edge - 12 && right > edge;
+        }),
+      );
+      expect(peeking).toBe(true);
+      for (const [name, index] of [['Next page', 1], ['Next page', 2], ['Previous page', 1], ['Previous page', 0]] as const) {
+        await page.getByRole('button', { name }).click();
+        await expect.poll(atEdge).toBe(index);
+      }
+    });
+  }
+
+  test('the next project links go through all four pages and back', async ({ page }) => {
+    await page.goto('/work/buybye/');
+    for (const slug of ['urban', 'firebender', 'laptop-box', 'buybye']) {
+      await page.getByRole('link', { name: 'Next project' }).click();
+      await expect(page).toHaveURL(`/work/${slug}/`);
+    }
+  });
+
+  for (const path of ['/', '/work/firebender/', '/work/laptop-box/']) {
+    test(`videos on ${path} play only while on screen`, async ({ page }) => {
+      await page.goto(path);
+      for (const video of await page.locator('video').all()) {
+        await video.scrollIntoViewIfNeeded();
+        await expect(video).toHaveJSProperty('paused', false);
+        await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+        await page.locator('footer').scrollIntoViewIfNeeded();
+        await expect(video).toHaveJSProperty('paused', true);
+      }
+    });
+
+    test(`videos on ${path} stay on the poster with reduced motion`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      for (const video of await page.locator('video').all()) {
+        await video.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await expect(video).toHaveJSProperty('paused', true);
+        await expect(video).toHaveJSProperty('currentTime', 0);
+        await expect(video).toHaveAttribute('poster', /\.webp$/);
+      }
+    });
+  }
+});
+
+for (const [path, name] of [['/about/', 'View resume'], ['/contact/', 'View resume'], ['/', 'Resume']]) {
+  test(`${name} on ${path} opens the PDF`, async ({ page, request }) => {
+    await page.goto(path);
+    const href = await page.getByRole('link', { name, exact: true }).getAttribute('href');
+    const response = await request.get(href!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('application/pdf');
+  });
+}

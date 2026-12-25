@@ -1,0 +1,47 @@
+---
+interface Props {
+  title: string;
+}
+---
+<section>
+  <h2>{Astro.props.title}</h2>
+  <div><slot /></div>
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: 187px minmax(0, 1fr);
+    margin-top: 96px;
+    padding-top: 36px;
+    border-top: 1.5px solid var(--color-rule);
+  }
+  h2 {
+    font: 500 17px/1.4 var(--font-sans);
+  }
+  div > :global(.big) {
+    max-width: 760px;
+    font: 400 29px/1.28 var(--font-heading);
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+  div > :global(p + p) {
+    max-width: 620px;
+    margin-top: 20px;
+    line-height: 1.5;
+  }
+  div > :global(p + :not(p)) {
+    margin-top: 36px;
+  }
+  @media (max-width: 860px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      margin-top: 64px;
+      padding-top: 24px;
+    }
+    div > :global(.big) {
+      font-size: 23px;
+    }
+  }
+</style>

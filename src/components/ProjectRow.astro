@@ -1,6 +1,6 @@
 ---
-import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import Cover from './Cover.astro';
 
 interface Props {
   project: CollectionEntry<'projects'>;
@@ -15,11 +15,9 @@ const { id, data } = Astro.props.project;
       <p class="scope">{data.scope}</p>
       <span class="go"><span>{data.linkLabel}</span> <span aria-hidden="true">→</span></span>
     </div>
-    <Image
+    <Cover
+      project={Astro.props.project}
       class="tone"
-      src={data.cover}
-      alt={data.coverAlt}
-      widths={[400, 700, 1000, 1290]}
       sizes="(max-width: 860px) calc(100vw - 48px), 645px"
       loading={data.order === 1 ? 'eager' : 'lazy'}
     />
@@ -74,7 +72,8 @@ const { id, data } = Astro.props.project;
     text-decoration: underline 1.5px;
     text-underline-offset: 4px;
   }
-  img {
+  img,
+  video {
     width: 100%;
     aspect-ratio: 642 / 364;
     object-fit: cover;
@@ -95,7 +94,8 @@ const { id, data } = Astro.props.project;
     .go {
       padding-top: 20px;
     }
-    img {
+    img,
+    video {
       order: -1;
     }
   }

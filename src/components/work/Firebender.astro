@@ -1,0 +1,20 @@
+---
+import { Image } from 'astro:assets';
+import Section from '../Section.astro';
+import Video from '../Video.astro';
+import design from '../../assets/fb-design.mp4';
+import designPoster from '../../assets/fb-design-p.webp';
+import wireframe from '../../assets/fb-wire.webp';
+---
+<Section title="Theme">
+  <p class="big">Avatar firebender, given by my lecturer. I kept it to fire, brush lettering and warm colours.</p>
+</Section>
+
+<Section title="Styleframe">
+  <Video src={design} poster={designPoster.src} width="800" height="450" aria-label="Animated words, Passionate in graphic design" />
+</Section>
+
+<Section title="Wireframe">
+  <p class="big">Every word was planned in black and white first.</p>
+  <Image src={wireframe} alt="Thumbnail wireframes of the first ten scenes" />
+</Section>

@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import CopyEmail from '../components/CopyEmail.astro';
+import ContactActions from '../components/ContactActions.astro';
 import Facts from '../components/Facts.astro';
 import portrait from '../assets/portrait.webp';
 import { email } from '../site';
@@ -41,7 +41,7 @@ const summary = 'I study Computer Science (Interactive Media) at UTeM. Most of w
     <p>I am looking for an internship<br /> in UI/UX and interactive media</p>
     <div>
       <p>{email}</p>
-      <div class="action"><CopyEmail /></div>
+      <div class="action"><ContactActions /></div>
     </div>
   </section>
 </Base>

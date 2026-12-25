@@ -1,7 +1,10 @@
 ---
-import { email } from '../site';
+import { email, resume } from '../site';
 ---
-<button type="button" data-copy={email}>Copy email</button>
+<div class="links">
+  <button type="button" data-copy={email}>Copy email</button>
+  <a href={resume}>View resume</a>
+</div>
 <div role="status"></div>
 
 <script>
@@ -23,27 +26,35 @@ import { email } from '../site';
 </script>
 
 <style>
-  button {
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+  }
+  button,
+  a {
     position: relative;
     min-height: 44px;
     padding: 12px 0;
     font-weight: 500;
     cursor: pointer;
   }
-  button::after {
+  button::after,
+  a::after {
     content: "";
     position: absolute;
     inset: auto 0 8px;
     height: 1.5px;
     background: currentColor;
   }
-  button:hover::after {
+  button:hover::after,
+  a:hover::after {
     opacity: 0;
   }
   :global(html:not(.js)) button {
     display: none;
   }
-  div {
+  [role="status"] {
     position: fixed;
     left: 50%;
     bottom: 84px;
@@ -54,7 +65,7 @@ import { email } from '../site';
     background: var(--color-ink);
     color: #fff;
   }
-  div:empty {
+  [role="status"]:empty {
     opacity: 0;
     pointer-events: none;
   }

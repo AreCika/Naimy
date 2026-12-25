@@ -1,0 +1,39 @@
+---
+import { Image } from 'astro:assets';
+import Section from '../Section.astro';
+import Video from '../Video.astro';
+import spin from '../../assets/bx-3d.mp4';
+import spinPoster from '../../assets/bx-3d-p.webp';
+import flat from '../../assets/bx-flat.webp';
+import tilt from '../../assets/bx-tilt.webp';
+import open from '../../assets/bx-open.webp';
+---
+<Section title="In 3D">
+  <Video src={spin} poster={spinPoster.src} width="960" height="540" aria-label="3D render of the black laptop box" />
+</Section>
+
+<Section title="Flat to box">
+  <p class="big">One flat sheet folds into the finished box.</p>
+  <Image src={flat} alt="Four steps: flat sheet, fold, open, closed" />
+</Section>
+
+<Section title="Layout">
+  <p class="big">Logos sit at the top, three services in one row, slogan below. The arrow shows where to open.</p>
+  <div class="two">
+    <Image src={tilt} alt="Top of the black box" />
+    <Image src={open} alt="Open box with a message inside the lid" />
+  </div>
+</Section>
+
+<style>
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 860px) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

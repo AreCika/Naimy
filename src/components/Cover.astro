@@ -1,0 +1,20 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Video from './Video.astro';
+import firebender from '../assets/fb-title.mp4';
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+  class?: string;
+  sizes: string;
+  loading: 'eager' | 'lazy';
+}
+const { project, sizes, loading, ...rest } = Astro.props;
+const { cover, coverAlt } = project.data;
+---
+{project.id === 'firebender' ? (
+  <Video src={firebender} poster={cover.src} aria-label={coverAlt} {...rest} />
+) : (
+  <Image src={cover} alt={coverAlt} widths={[400, 700, 1000, 1290]} sizes={sizes} loading={loading} {...rest} />
+)}

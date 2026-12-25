@@ -1,14 +1,85 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Cover from '../../components/Cover.astro';
 import PageHead from '../../components/PageHead.astro';
+import BuyBye from '../../components/work/BuyBye.astro';
+import Firebender from '../../components/work/Firebender.astro';
+import LaptopBox from '../../components/work/LaptopBox.astro';
+import Urban from '../../components/work/Urban.astro';
 
 export async function getStaticPaths() {
-  const projects = await getCollection('projects');
-  return projects.map((project) => ({ params: { slug: project.id }, props: project.data }));
+  const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  return projects.map((project, i) => ({
+    params: { slug: project.id },
+    props: { project, next: projects[(i + 1) % projects.length] },
+  }));
 }
-const { title, summary } = Astro.props;
+const { project, next } = Astro.props;
+const { title, summary, intro } = project.data;
+const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop-box': LaptopBox }[project.id]!;
 ---
 <Base title={title} description={summary}>
-  <PageHead title={title}>{summary}</PageHead>
+  <a class="back" href="/"><span aria-hidden="true">←</span> All work</a>
+  <PageHead title={title} compact>{intro}</PageHead>
+  <Cover project={project} class="cover" sizes="(max-width: 860px) calc(100vw - 48px), 1120px" loading="eager" />
+  <Sections />
+  <a class="next" href={`/work/${next.id}/`}>
+    <span class="name">{next.data.title}</span>
+    <span class="hint">Next project</span>
+    <span aria-hidden="true">→</span>
+  </a>
 </Base>
+
+<style>
+  .back {
+    display: inline-block;
+    margin-top: 72px;
+    padding: 12px 0;
+    font-weight: 500;
+  }
+  .back:hover {
+    text-decoration: underline 1.5px;
+    text-underline-offset: 4px;
+  }
+  .cover {
+    width: 100%;
+    margin-top: 64px;
+    aspect-ratio: 1120 / 635;
+    object-fit: cover;
+  }
+  .next {
+    display: flex;
+    align-items: baseline;
+    gap: 24px;
+    margin-top: 120px;
+    padding: 40px 0;
+    border-block: 1.5px solid var(--color-rule);
+    font: 500 44px/1.05 var(--font-heading);
+    letter-spacing: -0.03em;
+  }
+  .name {
+    margin-right: auto;
+    text-wrap: balance;
+  }
+  .next:hover .name {
+    text-decoration: underline 2px;
+    text-underline-offset: 8px;
+  }
+  .hint {
+    font: 400 16px var(--font-sans);
+    letter-spacing: 0;
+    white-space: nowrap;
+    color: var(--color-grey);
+  }
+  @media (max-width: 860px) {
+    .cover {
+      margin-top: 36px;
+    }
+    .next {
+      gap: 12px;
+      margin-top: 72px;
+      font-size: 30px;
+    }
+  }
+</style>

@@ -2,8 +2,8 @@
 import { email, resume } from '../site';
 ---
 <div class="links">
-  <button type="button" data-copy={email}>Copy email</button>
-  <a href={resume}>View resume</a>
+  <button type="button" class="text-link" data-copy={email}>Copy email</button>
+  <a class="text-link" href={resume}>View resume</a>
 </div>
 <div role="status"></div>
 
@@ -30,26 +30,6 @@ import { email, resume } from '../site';
     display: flex;
     flex-wrap: wrap;
     gap: 4px 28px;
-  }
-  button,
-  a {
-    position: relative;
-    min-height: 44px;
-    padding: 12px 0;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  button::after,
-  a::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 8px;
-    height: 1.5px;
-    background: currentColor;
-  }
-  button:hover::after,
-  a:hover::after {
-    opacity: 0;
   }
   :global(html:not(.js)) button {
     display: none;

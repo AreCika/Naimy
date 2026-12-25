@@ -20,7 +20,7 @@ const { title, summary, intro } = project.data;
 const Sections = { buybye: BuyBye, urban: Urban, firebender: Firebender, 'laptop-box': LaptopBox }[project.id]!;
 ---
 <Base title={title} description={summary}>
-  <a class="back" href="/"><span aria-hidden="true">←</span> All work</a>
+  <a class="back" href={`/#${project.id}`}><span aria-hidden="true">←</span> All work</a>
   <PageHead title={title} compact>{intro}</PageHead>
   <Cover project={project} class="cover" sizes="(max-width: 860px) calc(100vw - 48px), 1120px" loading="eager" />
   <Sections />

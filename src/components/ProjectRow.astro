@@ -7,7 +7,7 @@ interface Props {
 }
 const { id, data } = Astro.props.project;
 ---
-<article data-lit>
+<article id={id} data-lit>
   <a href={`/work/${id}/`}>
     <div class="text">
       <h2>0{data.order} / {data.title}</h2>
@@ -29,6 +29,8 @@ const { id, data } = Astro.props.project;
     margin-top: 118px;
     padding-bottom: 106.5px;
     border-bottom: 1.5px solid var(--color-rule);
+    /* Clears the sticky header when "All work" jumps here. */
+    scroll-margin-top: 100px;
   }
   article:first-of-type {
     margin-top: 88px;

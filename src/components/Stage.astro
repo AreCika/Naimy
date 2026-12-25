@@ -1,0 +1,173 @@
+---
+import { Image } from 'astro:assets';
+import two from '../assets/g-figure_2.webp';
+import five from '../assets/g-figure_5.webp';
+import exclamation from '../assets/g-exclamation.webp';
+import eight from '../assets/g-figure_8.webp';
+import question from '../assets/g-question.webp';
+import nine from '../assets/g-figure_9.webp';
+import comma from '../assets/g-comma.webp';
+import period from '../assets/g-period.webp';
+
+// Left and top in percent of the stage, height in pixels.
+const glyphs = [
+  { src: two, name: '2', left: 4, top: 14, height: 200 },
+  { src: five, name: '5', left: 22, top: 34, height: 215 },
+  { src: exclamation, name: 'exclamation mark', left: 41, top: 10, height: 190 },
+  { src: eight, name: '8', left: 50, top: 38, height: 225 },
+  { src: question, name: 'question mark', left: 69, top: 9, height: 205 },
+  { src: nine, name: '9', left: 83, top: 36, height: 210 },
+  { src: comma, name: 'comma', left: 17, top: 66, height: 90 },
+  { src: period, name: 'full stop', left: 66, top: 68, height: 80 },
+];
+---
+<div class="stage" role="group" aria-label="Chrome characters">
+  {glyphs.map(({ src, name, left, top, height }) => (
+    <button
+      type="button"
+      class="glyph tone"
+      aria-describedby="stage-help"
+      style={`--left:${left}%;--top:${top}%;--height:${height}px;--ratio:${src.width / src.height}`}
+    >
+      <Image src={src} alt={`Chrome ${name}`} loading="eager" />
+    </button>
+  ))}
+</div>
+<div class="under">
+  <span id="stage-help">Drag, or use Tab and the arrow keys.</span>
+  <button type="button" class="text-link" id="reset">Put them back</button>
+  <slot />
+</div>
+
+<script>
+  const stage = document.querySelector<HTMLElement>('.stage')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const arrows: Record<string, [number, number]> = {
+    ArrowLeft: [-24, 0],
+    ArrowRight: [24, 0],
+    ArrowUp: [0, -24],
+    ArrowDown: [0, 24],
+  };
+
+  const glyphs = [...stage.querySelectorAll<HTMLElement>('.glyph')].map((el) => {
+    // Distance from the starting place in px, speed in px per ms.
+    let x = 0, y = 0, vx = 0, vy = 0, frame = 0;
+
+    function moveTo(newX: number, newY: number) {
+      x = Math.max(-el.offsetLeft, Math.min(newX, stage.clientWidth - el.offsetWidth - el.offsetLeft));
+      y = Math.max(-el.offsetTop, Math.min(newY, stage.clientHeight - el.offsetHeight - el.offsetTop));
+      if (x !== newX) vx *= -0.6;
+      if (y !== newY) vy *= -0.6;
+      el.style.translate = `${x}px ${y}px`;
+    }
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      vx = vy = 0;
+    };
+    function glide(last: number) {
+      frame = requestAnimationFrame((now) => {
+        const ms = Math.max(0, now - last);
+        moveTo(x + vx * ms, y + vy * ms);
+        const slow = 0.955 ** (ms / 16);
+        vx *= slow;
+        vy *= slow;
+        if (Math.hypot(vx, vy) > 0.02) glide(now);
+      });
+    }
+
+    let px = 0, py = 0, movedAt = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      stop();
+      [px, py, movedAt] = [e.clientX, e.clientY, e.timeStamp];
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!el.hasPointerCapture(e.pointerId)) return;
+      const [dx, dy] = [e.clientX - px, e.clientY - py];
+      const ms = Math.max(1, e.timeStamp - movedAt);
+      [vx, vy] = [dx / ms, dy / ms];
+      [px, py, movedAt] = [e.clientX, e.clientY, e.timeStamp];
+      moveTo(x + dx, y + dy);
+    });
+    el.addEventListener('lostpointercapture', (e) => {
+      // Held still before letting go means placed, not thrown.
+      if (still.matches || e.timeStamp - movedAt > 60) stop();
+      else glide(performance.now());
+    });
+    el.addEventListener('keydown', (e) => {
+      const step = arrows[e.key];
+      if (!step) return;
+      e.preventDefault();
+      stop();
+      moveTo(x + step[0], y + step[1]);
+    });
+
+    return {
+      clamp: () => moveTo(x, y),
+      reset: () => {
+        stop();
+        moveTo(0, 0);
+      },
+    };
+  });
+
+  new ResizeObserver(() => glyphs.forEach((glyph) => glyph.clamp())).observe(stage);
+  document.querySelector('#reset')!.addEventListener('click', () => glyphs.forEach((glyph) => glyph.reset()));
+</script>
+
+<style>
+  .stage {
+    --scale: 1;
+    position: relative;
+    height: 460px;
+    margin-top: 80px;
+    border-block: 1.5px solid var(--color-rule);
+  }
+  .glyph {
+    --size: calc(var(--height) * var(--scale));
+    position: absolute;
+    top: var(--top);
+    /* Keeps the last character inside the stage on narrow screens. */
+    left: min(var(--left), 100% - max(44px, var(--size) * var(--ratio)));
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .glyph:focus-visible,
+  .glyph:active {
+    z-index: 1;
+    filter: none;
+  }
+  .glyph:active {
+    cursor: grabbing;
+  }
+  .glyph img {
+    width: auto;
+    max-width: none;
+    height: var(--size);
+    pointer-events: none;
+  }
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-top: 14px;
+  }
+  span {
+    color: var(--color-grey);
+  }
+  @media (max-width: 860px) {
+    .stage {
+      --scale: 0.46;
+      height: 300px;
+      margin-top: 48px;
+    }
+  }
+</style>

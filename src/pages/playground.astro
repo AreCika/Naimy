@@ -1,9 +1,150 @@
 ---
+import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
+import Stage from '../components/Stage.astro';
+import menu from '../assets/pg-menu.webp';
+import menuFull from '../assets/pg-menu-l.webp';
+import catalogue from '../assets/pg-cat.webp';
+import catalogueFull from '../assets/pg-cat-l.webp';
+import voucher from '../assets/pg-voucher.webp';
+import voucherFull from '../assets/pg-voucher-l.webp';
+import bunting from '../assets/pg-bunting.webp';
+import buntingFull from '../assets/pg-bunting-l.webp';
+import alphabet from '../assets/pg-font-l.webp';
 
-const summary = 'Chrome lettering, menus, vouchers and banners.';
+const summary = 'Chrome lettering, menus, vouchers and banners. Pick up the characters and throw them around.';
+const tiles = [
+  { name: 'LapUpgrade', text: 'Service menu for itgeeks.my', cover: menu, full: menuFull },
+  { name: 'LapTukar', text: 'Laptop trade-in catalogue for itgeeks.my', cover: catalogue, full: catalogueFull },
+  { name: 'Cash Voucher', text: 'RM30 and RM50 vouchers for itgeeks.my', cover: voucher, full: voucherFull },
+  { name: 'Bunting', text: 'LapCycle and AISJ vertical banners', cover: bunting, full: buntingFull },
+];
+const opens = (title: string, { src, width, height }: ImageMetadata) => ({
+  'aria-haspopup': 'dialog' as const,
+  'data-title': title,
+  'data-full': src,
+  'data-width': width,
+  'data-height': height,
+});
 ---
 <Base title="Playground" description={summary}>
   <PageHead title="Playground">{summary}</PageHead>
+  <Stage>
+    <button type="button" class="text-link" {...opens('Chrome lettering', alphabet)}>See the full alphabet</button>
+  </Stage>
+  <div class="tiles">
+    {tiles.map(({ name, text, cover, full }) => (
+      <button type="button" class="tile" data-lit {...opens(name, full)}>
+        <Image
+          class="tone"
+          src={cover}
+          alt={`Preview of ${name}`}
+          widths={[400, 700, 1100]}
+          sizes="(max-width: 860px) calc(100vw - 48px), 544px"
+        />
+        <span class="name">{name}</span>
+        <span class="text">{text}</span>
+      </button>
+    ))}
+  </div>
+  <dialog aria-labelledby="dialog-title">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <button>Close</button>
+    </form>
+    <div id="picture"></div>
+  </dialog>
 </Base>
+
+<script>
+  const dialog = document.querySelector('dialog')!;
+  const title = dialog.querySelector('h2')!;
+  const picture = dialog.querySelector('#picture')!;
+
+  document.querySelectorAll<HTMLElement>('[data-full]').forEach((button) =>
+    button.addEventListener('click', () => {
+      const { title: name, full, width, height } = button.dataset;
+      title.textContent = name!;
+      // A new element each time, so the last picture never shows while this one loads.
+      const image = new Image(Number(width), Number(height));
+      image.alt = `${name}, full layout`;
+      image.src = full!;
+      picture.replaceChildren(image);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }),
+  );
+  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+</script>
+
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 72px 32px;
+    margin-top: 88px;
+  }
+  .tile {
+    text-align: left;
+    cursor: pointer;
+  }
+  .tile img {
+    width: 100%;
+    aspect-ratio: 642 / 364;
+    object-fit: cover;
+  }
+  .tile span {
+    display: block;
+  }
+  .name {
+    margin-top: 18px;
+    font-weight: 500;
+  }
+  .text {
+    font-size: 15px;
+    color: var(--color-grey);
+  }
+  dialog {
+    width: min(1100px, 100vw - 32px);
+    max-width: none;
+    max-height: calc(100dvh - 48px);
+    margin: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: #fff;
+    color: var(--color-ink);
+  }
+  dialog::backdrop {
+    background: rgb(22 22 22 / 0.86);
+  }
+  :global(html:has(dialog[open])) {
+    overflow: hidden;
+  }
+  form {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 8px 8px 20px;
+    background: #fff;
+    font-weight: 500;
+  }
+  form button {
+    height: 44px;
+    padding: 0 16px;
+    border: 1.5px solid var(--color-ink);
+    cursor: pointer;
+  }
+  form button:focus-visible {
+    outline-offset: 2px;
+  }
+  @media (max-width: 860px) {
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 48px;
+      margin-top: 56px;
+    }
+  }
+</style>

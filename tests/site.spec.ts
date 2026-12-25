@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const pages = [
   '/',
@@ -163,7 +163,8 @@ test('every internal link returns 200', async ({ page, request }) => {
       links.add(href);
     }
   }
-  expect([...links].sort()).toEqual([...pages, '/naimy-resume.pdf'].sort());
+  const rows = ['/#buybye', '/#urban', '/#firebender', '/#laptop-box'];
+  expect([...links].sort()).toEqual([...pages, ...rows, '/naimy-resume.pdf'].sort());
   for (const href of links) expect((await request.get(href)).status(), href).toBe(200);
 });
 
@@ -281,3 +282,158 @@ for (const [path, name] of [['/about/', 'View resume'], ['/contact/', 'View resu
     expect(response.headers()['content-type']).toContain('application/pdf');
   });
 }
+
+for (const width of [390, 1440]) {
+  for (const id of ['buybye', 'urban', 'firebender', 'laptop-box']) {
+    test(`All work returns to ${id} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/work/${id}/`);
+      await page.getByRole('link', { name: 'All work' }).click();
+      await expect(page).toHaveURL(`/#${id}`);
+      const row = page.locator(`article#${id}`);
+      await expect.poll(async () => (await row.boundingBox())!.y).toBeLessThan(200);
+      const header = (await page.locator('header').boundingBox())!;
+      expect((await row.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+    });
+  }
+}
+
+test.describe('playground', () => {
+  const insideStage = (page: Page) =>
+    page.locator('.stage').evaluate((stage) => {
+      const s = stage.getBoundingClientRect();
+      return [...stage.children].every((el) => {
+        const g = el.getBoundingClientRect();
+        return g.left >= s.left - 1 && g.top >= s.top - 1 && g.right <= s.right + 1 && g.bottom <= s.bottom + 1;
+      });
+    });
+  const grab = async (page: Page, glyph: Locator) => {
+    await glyph.scrollIntoViewIfNeeded();
+    const box = (await glyph.boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    return at;
+  };
+  const left = async (glyph: Locator) => (await glyph.boundingBox())!.x;
+
+  for (const width of [390, 1440]) {
+    test(`a character cannot leave the stage at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/playground/');
+      expect(await insideStage(page)).toBe(true);
+      for (const button of await page.locator('main').getByRole('button').all()) {
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      const eight = page.getByRole('button', { name: 'Chrome 8' });
+      for (const [x, y] of [[-3000, -3000], [3000, 3000]]) {
+        const start = await left(eight);
+        const at = await grab(page, eight);
+        await page.mouse.move(at.x + x, at.y + y, { steps: 4 });
+        expect(await insideStage(page)).toBe(true);
+        expect(await left(eight)).not.toBe(start);
+        await page.mouse.up();
+        for (let i = 0; i < 10; i++) {
+          expect(await insideStage(page)).toBe(true);
+          await page.waitForTimeout(50);
+        }
+      }
+    });
+  }
+
+  test('a character stays in the stage when the window shrinks', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await page.goto('/playground/');
+    const two = page.getByRole('button', { name: 'Chrome 2' });
+    await two.focus();
+    for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowRight');
+    expect(await left(two)).toBeGreaterThan(1000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => insideStage(page)).toBe(true);
+  });
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`a thrown character ${reducedMotion === 'reduce' ? 'stops' : 'glides'} with ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width: 1440, height: 844 });
+      await page.goto('/playground/');
+      const two = page.getByRole('button', { name: 'Chrome 2' });
+      const start = await left(two);
+      const at = await grab(page, two);
+      await page.mouse.move(at.x + 60, at.y, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      const moved = (await left(two)) - start;
+      if (reducedMotion === 'reduce') expect(moved).toBeCloseTo(60, 0);
+      else expect(moved).not.toBeCloseTo(60, 0);
+    });
+  }
+
+  test('arrow keys move a character and the reset puts it back', async ({ page }) => {
+    await page.goto('/playground/');
+    const five = page.getByRole('button', { name: 'Chrome 5' });
+    const start = (await five.boundingBox())!;
+    await five.focus();
+    const scroll = await page.evaluate(() => scrollY);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowUp');
+    const moved = (await five.boundingBox())!;
+    expect(moved.x - start.x).toBeCloseTo(24, 0);
+    expect(await page.evaluate(() => scrollY)).toBe(scroll);
+    await page.getByRole('button', { name: 'Put them back' }).click();
+    expect(await five.evaluate((el) => el.style.translate)).toBe('0px');
+  });
+
+  test('touch drags a character without scrolling, and scrolls from outside one', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto('http://localhost:4321/playground/');
+    const touch = await context.newCDPSession(page);
+    const swipeUp = async (x: number, y: number) => {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 10; i++) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 12 }] });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const eight = page.getByRole('button', { name: 'Chrome 8' });
+    const before = (await eight.boundingBox())!;
+    await swipeUp(before.x + before.width / 2, before.y + before.height / 2);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect((await eight.boundingBox())!.y).toBeLessThan(before.y - 20);
+
+    const stage = (await page.locator('.stage').boundingBox())!;
+    await swipeUp(stage.x + 8, stage.y + stage.height - 12);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+    await context.close();
+  });
+
+  test('tiles and the alphabet open in the dialog, and focus returns', async ({ page }) => {
+    const large: string[] = [];
+    page.on('request', (r) => /pg-\w+-l\./.test(r.url()) && large.push(r.url()));
+    await page.goto('/playground/', { waitUntil: 'networkidle' });
+    const dialog = page.getByRole('dialog');
+    const titles = ['LapUpgrade', 'LapTukar', 'Cash Voucher', 'Bunting', 'Chrome lettering'];
+    for (const [i, title] of titles.entries()) {
+      expect(large).toHaveLength(i);
+      const opener = page.locator(`[data-title="${title}"]`);
+      await opener.click();
+      await expect(dialog).toHaveAccessibleName(title);
+      const picture = dialog.getByAltText(`${title}, full layout`);
+      await expect.poll(() => picture.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(1000);
+
+      expect((await dialog.getByRole('button', { name: 'Close' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const scroll = await page.evaluate(() => scrollY);
+      await page.mouse.move(5, 400);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(100);
+      expect(await page.evaluate(() => scrollY)).toBe(scroll);
+
+      if (i % 2) await dialog.getByRole('button', { name: 'Close' }).click();
+      else await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+    }
+  });
+});

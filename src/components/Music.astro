@@ -1,0 +1,294 @@
+<section class="music" aria-label="Music player" hidden>
+  <button type="button" class="grip" aria-label="Move the music player. Drag it, or use the arrow keys."></button>
+  <div class="song">
+    <i class="art"></i>
+    <div><strong></strong><span>Made in the browser</span></div>
+    <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="time"><span class="now"></span><i><b></b></i><span class="left"></span></div>
+  <div class="keys">
+    <button type="button" class="previous" aria-label="Previous song"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M23 4v24L3 16zM45 4v24L25 16z" /></svg></button>
+    <button type="button" class="play" aria-label="Play music"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="if-paused" d="M8 3v26l21-13z" /><path class="if-playing" d="M6 3h7v26H6zM19 3h7v26h-7z" /></svg></button>
+    <button type="button" class="next" aria-label="Next song"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M3 4v24l20-12zM25 4v24l20-12z" /></svg></button>
+  </div>
+  <button type="button" class="close" aria-label="Close music player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+</section>
+
+<script>
+  import { player, songs } from '../scripts/music';
+
+  const root = document.documentElement;
+  const card = document.querySelector<HTMLElement>('.music')!;
+  const find = (selector: string) => card.querySelector<HTMLElement>(selector)!;
+  const open = document.querySelector<HTMLButtonElement>('#play-music')!;
+  const grip = find('.grip');
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  const music = player(({ song, now, length, playing }) => {
+    find('strong').textContent = songs[song].name;
+    find('.art').style.background = songs[song].art;
+    find('.now').textContent = clock(now);
+    find('.left').textContent = `-${clock(length - now)}`;
+    find('.time b').style.transform = `scaleX(${now / length})`;
+    card.classList.toggle('playing', playing);
+    find('.play').setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
+  });
+  find('.play').addEventListener('click', music.toggle);
+  find('.next').addEventListener('click', () => music.skip(1));
+  find('.previous').addEventListener('click', () => music.skip(-1));
+  // A hidden page runs its timers too slowly to keep the beat, so this covers other tabs as well as leaving.
+  document.addEventListener('visibilitychange', () => document.hidden && music.stop());
+  addEventListener('pagehide', music.stop);
+
+  function show(on: boolean) {
+    card.hidden = !on;
+    open.hidden = on;
+    card.classList.toggle('arriving', on);
+    place();
+  }
+  const remember = (closed: boolean) => {
+    try {
+      if (closed) sessionStorage.music = 'closed';
+      else delete sessionStorage.music;
+    } catch {}
+  };
+  card.addEventListener('animationend', (e) => e.target === card && card.classList.remove('arriving'));
+  find('.close').addEventListener('click', () => {
+    music.stop();
+    show(false);
+    remember(true);
+    open.focus({ preventScroll: true });
+  });
+  open.addEventListener('click', () => {
+    show(true);
+    remember(false);
+    music.toggle();
+    find('.play').focus({ preventScroll: true });
+  });
+
+  // How far the visitor moved it from its corner.
+  let x = 0;
+  let y = 0;
+  let moved = false;
+  function move(toX: number, toY: number) {
+    moved = true;
+    card.classList.remove('arriving');
+    // Never under the header, where the grip would be out of reach.
+    x = Math.max(8 - card.offsetLeft, Math.min(root.clientWidth - card.offsetWidth - 8 - card.offsetLeft, toX));
+    y = Math.max(68 - card.offsetTop, Math.min(innerHeight - card.offsetHeight - 8 - card.offsetTop, toY));
+    card.style.translate = `${x}px ${y}px`;
+    place();
+  }
+  let from: { x: number; y: number } | undefined;
+  grip.addEventListener('pointerdown', (e) => {
+    from = { x: e.clientX - x, y: e.clientY - y };
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointermove', (e) => from && move(e.clientX - from.x, e.clientY - from.y));
+  for (const type of ['pointerup', 'pointercancel']) grip.addEventListener(type, () => (from = undefined));
+  grip.addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    move(x + by[0], y + by[1]);
+  });
+
+  // Steps aside where it would cover buttons, unless the visitor put it there.
+  const busy = document.querySelectorAll('#work, #contact');
+  const buttons = document.querySelectorAll('.player .key, .floor, #contact :is(a, button), footer :is(a, button)');
+  function place() {
+    if (card.hidden) return;
+    // The close button sticks out by 15px.
+    const covers = (top: number) =>
+      [...buttons].some((button) => {
+        const box = button.getBoundingClientRect();
+        return box.right > card.offsetLeft && box.left < card.offsetLeft + card.offsetWidth + 15 && box.bottom > top - 15 && box.top < innerHeight;
+      });
+    const aside =
+      !moved &&
+      (covers(card.offsetTop) ||
+        [...busy].some((section) => {
+          const { top, bottom } = section.getBoundingClientRect();
+          return top < innerHeight * 0.6 && bottom > innerHeight * 0.75;
+        }));
+    card.classList.toggle('aside', aside);
+    if (aside) card.classList.remove('arriving');
+    // Leaves nothing showing where even its edge would cover a button.
+    card.classList.toggle('away', aside && covers(card.offsetTop + card.offsetHeight - 26));
+  }
+  addEventListener('scroll', place, { passive: true });
+  addEventListener('resize', () => (moved ? move(x, y) : place()));
+
+  let closed = matchMedia('(max-width: 860px)').matches;
+  try {
+    closed ||= sessionStorage.music === 'closed';
+  } catch {}
+  show(!closed);
+</script>
+
+<style>
+  .music {
+    position: fixed;
+    right: 24px;
+    bottom: 20px;
+    z-index: 5;
+    width: 244px;
+    padding: 15px 12px 3px;
+    border-radius: 16px;
+    background: linear-gradient(#ffffff9c, #f1f1f47a);
+    backdrop-filter: blur(14px) saturate(1.25);
+    box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #fff8, 0 0 0 1px #0000001f, 0 14px 26px -6px #0007;
+    transition: transform 0.35s var(--ease-soft);
+  }
+  .arriving {
+    animation: pocket 0.9s 0.9s var(--ease-soft) both;
+  }
+  @keyframes pocket {
+    from {
+      opacity: 0;
+      transform: translate(-20vw, -32vh) scale(0.4);
+    }
+    30% {
+      opacity: 1;
+    }
+  }
+  .aside {
+    animation: none;
+    transform: translateY(calc(100% - 26px));
+  }
+  .away {
+    transform: translateY(calc(100% + 40px));
+  }
+  /* Not after a mouse press, or the card would stay over the lift. */
+  .aside:is(:hover, :has(:focus-visible)) {
+    transform: none;
+  }
+  .grip {
+    position: absolute;
+    inset: 0 40px auto 0;
+    height: 58px;
+    border-radius: 16px;
+    touch-action: none;
+    user-select: none;
+  }
+  .grip::after {
+    content: "";
+    position: absolute;
+    left: calc(50% + 4px);
+    top: 6px;
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background: #0004;
+  }
+  .song {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+    padding-right: 6px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .art {
+    height: 38px;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px #0004;
+  }
+  .wave {
+    display: flex;
+    gap: 2px;
+    height: 15px;
+  }
+  .wave i {
+    width: 3px;
+    border-radius: 2px;
+    background: #77777c;
+    transform: scaleY(0.18);
+  }
+  .playing .wave i {
+    animation: wave 1.1s ease-in-out infinite alternate;
+  }
+  .playing .wave i:nth-child(2n) {
+    animation-delay: -0.7s;
+  }
+  .playing .wave i:nth-child(3n) {
+    animation-delay: -0.35s;
+  }
+  @keyframes wave {
+    0% {
+      transform: scaleY(0.25);
+    }
+    50% {
+      transform: none;
+    }
+    100% {
+      transform: scaleY(0.45);
+    }
+  }
+  .time {
+    display: grid;
+    grid-template-columns: 2rem 1fr 2.3rem;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .time i {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #0003;
+  }
+  .time b {
+    display: block;
+    height: 100%;
+    background: #5c5c60;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .keys {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .keys button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 44px;
+  }
+  .keys svg {
+    height: 17px;
+  }
+  .keys .play svg {
+    height: 23px;
+  }
+  .if-playing,
+  .playing .if-paused {
+    display: none;
+  }
+  .playing .if-playing {
+    display: block;
+  }
+  .close {
+    right: -15px;
+    top: -15px;
+  }
+  @media (max-width: 860px) {
+    .music {
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+    }
+    .close {
+      right: -10px;
+      top: -14px;
+    }
+  }
+</style>

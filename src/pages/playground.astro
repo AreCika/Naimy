@@ -103,14 +103,6 @@ const opens = (title: string, { src, width, height }: ImageMetadata) => ({
     background: var(--color-paper) url("../assets/metal/paper.webp") center / 100% 100%;
     color: var(--color-ink);
   }
-  dialog::backdrop {
-    background: #0c0c0cb8;
-  }
-  :global(html:has(dialog[open])) {
-    overflow: hidden;
-    /* The backdrop over the metal colour, for the empty scrollbar strip it cannot reach. */
-    background: color-mix(in srgb, #0c0c0c 72%, var(--color-metal));
-  }
   form {
     position: sticky;
     top: 0;

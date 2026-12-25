@@ -1,0 +1,98 @@
+---
+import Magnet from './Magnet.astro';
+import sleeve from '../assets/metal/sleeve.webp';
+
+const results = [
+  ["Bachelor's degree", '3.62 CGPA', 'Interactive Media, 2024 to now'],
+  ['Diploma in IT', '3.80 CGPA', '2020 to 2024'],
+  ['AniFood Industry', 'Best Video', 'SULAM community project'],
+];
+---
+<section class="results" aria-labelledby="results-heading">
+  <div>
+    <h2 class="heading" id="results-heading">My results</h2>
+    <p>From UTeM, plus one video award.</p>
+  </div>
+  <div class="sleeve">
+    <Magnet shape="star" />
+    <img src={sleeve.src} width={sleeve.width} height={sleeve.height} alt="" aria-hidden="true" loading="lazy" />
+    <dl>
+      {results.map(([name, result, detail]) => <div><dt>{name}</dt><dd>{result}<small>{detail}</small></dd></div>)}
+    </dl>
+  </div>
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 70px);
+    padding: clamp(50px, 5vw, 80px) var(--spacing-gut);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  h2 {
+    font-size: clamp(2rem, 3.9vw, 3.6rem);
+  }
+  p {
+    margin-top: 18px;
+  }
+  .sleeve {
+    position: relative;
+    width: min(520px, 40vw);
+    transition: transform 0.6s var(--ease-soft), opacity 0.3s;
+  }
+  .wait .sleeve {
+    opacity: 0;
+    transform: translateY(-34px) rotate(5deg);
+  }
+  .sleeve img {
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 10px 12px #0004);
+  }
+  .sleeve .magnet {
+    top: -34px;
+    width: 78px;
+    rotate: 10deg;
+  }
+  dl {
+    position: absolute;
+    left: 12.6%;
+    top: 4%;
+    display: grid;
+    align-content: space-evenly;
+    width: 81%;
+    height: 92%;
+    padding-left: 5%;
+    text-transform: uppercase;
+    container-type: inline-size;
+  }
+  dt {
+    font-size: 5.6cqw;
+    font-weight: 600;
+  }
+  dd {
+    font-size: 14.5cqw;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  small {
+    display: block;
+    font-size: max(13px, 5cqw);
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+  }
+  @media (max-width: 860px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sleeve {
+      justify-self: center;
+      width: min(420px, 100%);
+      margin-top: 24px;
+    }
+  }
+</style>

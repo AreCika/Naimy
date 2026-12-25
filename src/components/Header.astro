@@ -1,15 +1,12 @@
 ---
-import NotesButton from './NotesButton.astro';
-
 const links = [
   ['/#work', 'Work'],
-  ['/about/', 'About'],
-  ['/playground/', 'Playground'],
-  ['/contact/', 'Contact'],
+  ['/#about', 'About'],
+  ['/#skills', 'What I do'],
+  ['/#contact', 'Contact'],
 ];
-const path = Astro.url.pathname;
-const current = (href: string) =>
-  path === href || (href === '/#work' && path === '/') ? 'page' : href === '/#work' && path.startsWith('/work/') ? 'true' : undefined;
+// The home page marks the section on screen instead.
+const inWork = /^\/(work|playground)\//.test(Astro.url.pathname);
 ---
 <header id="header">
   <a class="brand" href="/">Naimy Faqihah</a>
@@ -19,10 +16,10 @@ const current = (href: string) =>
   </button>
   <div id="menu">
     <nav aria-label="Main">
-      {links.map(([href, label]) => <a href={href} aria-current={current(href)}>{label}</a>)}
+      {links.map(([href, label]) => <a href={href} aria-current={inWork && href === '/#work' ? 'true' : undefined}>{label}</a>)}
     </nav>
     <button id="sound-button" type="button">Sound off</button>
-    <NotesButton />
+    <button id="notes-button" type="button" aria-pressed="false">HCI notes</button>
   </div>
   <span class="battery" aria-hidden="true"><b></b></span>
 </header>
@@ -53,7 +50,7 @@ const current = (href: string) =>
   }
 
   button.addEventListener('click', () => setMenu(!isOpen()));
-  // Work can lead to a place on this same page.
+  // The links can lead to a place on this same page.
   header.querySelector('nav')!.addEventListener('click', (e) => (e.target as Element).closest('a') && setMenu(false));
   addEventListener('pointerdown', (e) => isOpen() && !header.contains(e.target as Node) && setMenu(false));
   addEventListener('keydown', (e) => {
@@ -65,6 +62,25 @@ const current = (href: string) =>
   // The browser can restore this page as it was left, so leave it closed.
   addEventListener('pagehide', () => setMenu(false));
 
+  const notes = header.querySelector('#notes-button')!;
+  const showNotes = () => notes.setAttribute('aria-pressed', String(root.classList.contains('notes')));
+  showNotes();
+  // Base.astro reads the choice again when the back button restores a page.
+  addEventListener('pageshow', showNotes);
+  notes.addEventListener('click', () => {
+    const on = root.classList.toggle('notes');
+    showNotes();
+    try {
+      localStorage.setItem('notes', on ? 'on' : 'off');
+    } catch {}
+  });
+
+  // Only the home page has the sections that the links lead to.
+  const links = [...header.querySelectorAll<HTMLAnchorElement>('nav a')].flatMap((link) => {
+    const section = document.querySelector(link.hash);
+    return section ? [{ link, section }] : [];
+  });
+
   // Scrolling runs the timer to three minutes and drains the battery.
   const time = header.querySelector('.time span')!;
   const charge = header.querySelector<HTMLElement>('.battery b')!;
@@ -74,6 +90,12 @@ const current = (href: string) =>
     time.textContent = `00:0${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     charge.style.transform = `scaleX(${1 - part * 0.85})`;
     header.classList.toggle('scrolled', scrollY > 40);
+    // At the end of the page the last section may still be low on a tall screen.
+    const here = part > 0.99 ? links.at(-1) : links.findLast(({ section }) => section.getBoundingClientRect().top < innerHeight * 0.4);
+    for (const item of links) {
+      if (item === here) item.link.setAttribute('aria-current', 'true');
+      else item.link.removeAttribute('aria-current');
+    }
   }
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onScroll);
@@ -109,18 +131,21 @@ const current = (href: string) =>
     backdrop-filter: blur(14px);
   }
   a,
-  #menu-button,
-  #sound-button {
+  button {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     text-transform: inherit;
   }
   a:hover,
-  #sound-button:hover,
-  a[aria-current] {
+  #menu button:hover,
+  a[aria-current],
+  [aria-pressed="true"] {
     text-decoration: underline;
     text-underline-offset: 6px;
+  }
+  [aria-pressed="true"] {
+    color: var(--color-blue);
   }
   .brand {
     font-weight: 700;
@@ -175,7 +200,7 @@ const current = (href: string) =>
     transform-origin: left;
   }
   #menu-button,
-  :global(html:not(.js)) #sound-button {
+  :global(html:not(.js)) #menu button {
     display: none;
   }
 
@@ -252,14 +277,13 @@ const current = (href: string) =>
       display: grid;
       gap: 0;
     }
-    :global(.js) #menu a,
-    :global(.js) #menu :global(button) {
+    :global(.js) #menu :is(a, button) {
       min-height: 52px;
       border-bottom: 1px solid #0003;
       font-size: 20px;
       font-weight: 600;
     }
-    :global(.js) #menu > :global(.notes-button) {
+    :global(.js) #menu > #notes-button {
       border: 0;
     }
     :global(html.menu-open) {

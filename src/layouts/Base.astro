@@ -2,7 +2,6 @@
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Note from '../components/Note.astro';
-import NotesButton from '../components/NotesButton.astro';
 import { email, resume } from '../site';
 
 interface Props {
@@ -71,16 +70,16 @@ const { title, description } = Astro.props;
     <footer class="wrap">
       <span>© 2026 Naimy Faqihah</span>
       <div class="links">
+        <a href="/playground/">Playground</a>
         <a href={`mailto:${email}`}>Email</a>
         <a href={resume}>Resume</a>
         <button type="button" id="motion-button">Motion <span class="if-on">on</span><span class="if-off">off</span></button>
       </div>
       <Note title="User control and freedom">You can turn motion off here at any time. It also starts off if your device asks for reduced motion.</Note>
-      <p>
+      {Astro.url.pathname !== '/' && <p>
         Layout based on <a href="https://www.figma.com/community/file/829474905036527548">“Portfolio Website Sample” by Feyza Okumus</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted.
-      </p>
+      </p>}
     </footer>
-    <NotesButton corner />
   </body>
 </html>
 
@@ -130,7 +129,8 @@ const { title, description } = Astro.props;
   }
   .links {
     display: flex;
-    gap: 32px;
+    flex-wrap: wrap;
+    gap: 0 32px;
   }
   .links :is(a, button) {
     padding: 12px 0;
@@ -151,10 +151,11 @@ const { title, description } = Astro.props;
       padding-top: 0;
     }
     footer {
-      padding: 80px 0 110px;
+      padding: 80px 0;
     }
     .links {
       flex-basis: 100%;
+      column-gap: 24px;
     }
   }
 </style>

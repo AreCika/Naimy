@@ -1,0 +1,277 @@
+---
+import { Image } from 'astro:assets';
+import map from '../assets/metal/map.svg';
+import pin from '../assets/metal/pin.webp';
+
+interface Place {
+  id: string;
+  name: string;
+  /** Where the pin goes, in % of the map. */
+  x: number;
+  y: number;
+  left?: boolean;
+  photo?: ImageMetadata;
+  did: [what: string, detail: string][];
+}
+const places: Place[] = [
+  { id: 'kuala-lumpur', name: 'Kuala Lumpur', x: 14.51, y: 60.45, left: true, did: [['Youth Summit myCatalyz', 'Participant, Parliament of Malaysia, 2023']] },
+  {
+    id: 'melaka',
+    name: 'Melaka',
+    x: 17.14,
+    y: 67.5,
+    left: true,
+    did: [
+      ['Universiti Teknikal Malaysia Melaka (UTeM)', 'Computer Science (Interactive Media), 2024 to now'],
+      ["LCXPO2025 Les' Copaque", 'Project director'],
+      ['Sport Business Club', 'Secretary'],
+      ['Esports Club', 'Media crew'],
+    ],
+  },
+  {
+    id: 'johor-bahru',
+    name: 'Johor Bahru',
+    x: 24.18,
+    y: 72.82,
+    did: [
+      ['Youth Care Malaysia (Johor)', 'Media exco, posters and videos, 2023 to 2024'],
+      ['National Sports Day', 'Video crew, Johor State Youth and Sports Office, 2023'],
+      ['Anugerah Ikon Siswa Johor', 'Head of video production, 2022 to 2023'],
+    ],
+  },
+];
+// These attributes open the card without JavaScript.
+const opens = (id: string) => ({ command: 'show-modal', commandfor: id, 'aria-haspopup': 'dialog' as const });
+---
+<section class="places" aria-labelledby="places-heading">
+  <div class="top">
+    <h2 class="heading" id="places-heading">Where I've been</h2>
+    <p>Press a pin to see what I did there.</p>
+  </div>
+  <div class="map">
+    <img src={map.src} width="639" height="400" alt="Dotted map of Malaysia and its neighbours" loading="lazy" />
+    {places.map(({ id, name, x, y, left }) => (
+      <button type="button" class:list={['pin', { left }]} style={`left: ${x}%; top: ${y}%`} aria-label={`${name}, see what I did there`} {...opens(id)}>
+        <img src={pin.src} width={pin.width} height={pin.height} alt="" loading="lazy" />
+        <span>{name}</span>
+      </button>
+    ))}
+  </div>
+  <div class="cities" role="group" aria-label="Places">
+    {places.map(({ id, name }) => <button type="button" class="pill" {...opens(id)}>{name}</button>)}
+  </div>
+  {places.map(({ id, name, photo, did }) => (
+    <dialog id={id} aria-labelledby={`${id}-name`}>
+      <div class:list={['paper', { photo }]}>
+        <img class="tack" src={pin.src} width={pin.width} height={pin.height} alt="" aria-hidden="true" loading="lazy" />
+        {photo && <Image class="photo" src={photo} alt={name} widths={[480, 960]} sizes="(max-width: 860px) 90vw, 240px" />}
+        <div>
+          <h2 class="heading" id={`${id}-name`}>{name}</h2>
+          <ul>
+            {did.map(([what, detail]) => <li><strong>{what}</strong><span>{detail}</span></li>)}
+          </ul>
+        </div>
+        <form method="dialog"><button class="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></form>
+      </div>
+    </dialog>
+  ))}
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[commandfor]').forEach((button) =>
+    button.addEventListener('click', () => {
+      // Safari does not focus a clicked button, and closing gives focus back to what had it.
+      button.focus();
+      document.querySelector<HTMLDialogElement>(`#${button.getAttribute('commandfor')}`)!.showModal();
+    }),
+  );
+  // The dialog fills the screen around the card, so a press on it is a press outside.
+  document.querySelectorAll<HTMLDialogElement>('.places dialog').forEach((dialog) =>
+    dialog.addEventListener('click', (e) => e.target === dialog && dialog.close()),
+  );
+</script>
+
+<style>
+  section {
+    padding: clamp(50px, 5vw, 80px) var(--spacing-gut) clamp(40px, 4vw, 70px);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .map {
+    position: relative;
+    max-width: min(1180px, 120svh);
+    margin: 18px auto 0;
+  }
+  .map > img {
+    width: 100%;
+    height: auto;
+  }
+  .pin {
+    position: absolute;
+    width: 62px;
+    height: 64px;
+    translate: 0 -100%;
+    transition: transform 0.34s cubic-bezier(0.5, 0, 0.9, 0.5), opacity 0.2s;
+  }
+  .pin img {
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 100%;
+    filter: drop-shadow(-5px 6px 3px #0007);
+    transition: transform 0.2s;
+  }
+  .pin:is(:hover, :focus-visible) img {
+    transform: rotate(-7deg) scale(1.1);
+  }
+  .pin span {
+    position: absolute;
+    left: 84%;
+    top: -8px;
+    padding: 4px 9px;
+    background: url("../assets/metal/paper.webp") center / 100% 100%;
+    box-shadow: 0 1px 2px #0006, 0 4px 6px -2px #0006;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.015em;
+    text-shadow: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pin.left {
+    translate: -100% -100%;
+  }
+  .pin.left img {
+    scale: -1 1;
+    transform-origin: 100% 100%;
+  }
+  .pin.left span {
+    right: 84%;
+    left: auto;
+  }
+  .wait .pin {
+    opacity: 0;
+    transform: translate(26px, -46px);
+  }
+  .pin:nth-of-type(2) {
+    transition-delay: 0.16s;
+  }
+  .pin:nth-of-type(3) {
+    transition-delay: 0.32s;
+  }
+  .cities {
+    display: none;
+  }
+
+  dialog {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: none;
+    color: var(--color-ink);
+    text-shadow: none;
+  }
+  dialog[open] {
+    display: grid;
+    place-items: center;
+  }
+  .paper {
+    position: relative;
+    display: grid;
+    gap: 28px;
+    width: min(760px, 100vw - 28px);
+    margin-block: 46px 10px;
+    padding: 28px;
+    background: url("../assets/metal/paper.webp") center / 100% 100%;
+    box-shadow: 0 30px 60px -10px #000a;
+    animation: pinned 0.32s var(--ease-soft);
+  }
+  .paper.photo {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  @keyframes pinned {
+    from {
+      opacity: 0;
+      transform: translateY(26px) scale(0.94);
+    }
+  }
+  .tack {
+    position: absolute;
+    right: 16%;
+    top: -40px;
+    width: 74px;
+    height: 75px;
+    filter: drop-shadow(-5px 7px 3px #0007);
+  }
+  img.photo {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+  dialog h2 {
+    margin: 22px 40px 14px 0;
+    font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  }
+  li {
+    padding: 12px 0;
+    border-top: 1px solid #0004;
+  }
+  li > * {
+    display: block;
+  }
+  strong {
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  li span {
+    font-size: 15px;
+  }
+  .close {
+    right: -15px;
+    top: -15px;
+  }
+
+  @media (max-width: 860px) {
+    .pin {
+      width: 36px;
+      height: 37px;
+    }
+    .pin span {
+      display: none;
+    }
+    .cities {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .cities .pill {
+      min-height: 52px;
+      padding-inline: 20px;
+      font-size: 1rem;
+    }
+    .paper,
+    .paper.photo {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 22px;
+    }
+    img.photo {
+      aspect-ratio: 16 / 9;
+    }
+    .close {
+      right: 2px;
+      top: 2px;
+    }
+  }
+</style>

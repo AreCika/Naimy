@@ -22,10 +22,6 @@
 @view-transition {
   navigation: auto;
 }
-::view-transition-group(*) {
-  animation-duration: 0.55s;
-  animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1);
-}
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.28s;
@@ -56,7 +52,8 @@
     z-index: -1;
     background: url("../assets/metal/metal.webp") center / 100% 100%;
   }
-  button {
+  button,
+  summary {
     cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {
@@ -65,7 +62,8 @@
       cursor: image-set(url("../assets/metal/cursor.png") 1x, url("../assets/metal/cursor-2x.png") 2x) 12 4, auto;
     }
     a,
-    button {
+    button,
+    summary {
       cursor: url("../assets/metal/cursor-on.png") 12 4, pointer;
       cursor: image-set(url("../assets/metal/cursor-on.png") 1x, url("../assets/metal/cursor-on-2x.png") 2x) 12 4, pointer;
     }
@@ -73,6 +71,14 @@
   :focus-visible {
     outline: 3px solid var(--color-ink);
     outline-offset: 4px;
+  }
+  dialog::backdrop {
+    background: #0c0c0cb8;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+    /* The backdrop over the metal colour, for the empty scrollbar strip it cannot reach. */
+    background: color-mix(in srgb, #0c0c0c 72%, var(--color-metal));
   }
   .motion {
     scroll-behavior: smooth;
@@ -87,7 +93,7 @@
 
 @layer components {
   /* Hidden for a moment before motion.ts brings them in. */
-  .waiting :is(.title, .lede, .glyph img, .portrait-frame, .sheet, .card) {
+  .waiting :is(.title, .lede, .glyph img, .sheet, .card, .sleeve, .pin) {
     opacity: 0;
   }
   /* Headline letters, made by motion.ts. */
@@ -104,12 +110,9 @@
     font-weight: var(--weight);
   }
   /* A picture that wipes open, and may move inside its edges. */
-  .frame,
-  .portrait-frame {
+  .frame {
     display: block;
     overflow: hidden;
-  }
-  .frame {
     aspect-ratio: 1120 / 635;
   }
   .frame :is(img, video) {
@@ -134,6 +137,99 @@
       font-size: 23px;
     }
   }
+  .heading {
+    font-size: clamp(2.1rem, 5.2vw, 4.7rem);
+    font-weight: 600;
+    line-height: 0.96;
+    letter-spacing: -0.025em;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  /* The black button, and the underlined one beside it. */
+  .solid,
+  .plain {
+    display: inline-flex;
+    align-items: center;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+  }
+  .solid {
+    min-height: 52px;
+    padding: 0 30px;
+    border-radius: 26px;
+    background: var(--color-ink);
+    color: #fff;
+    font-weight: 600;
+    text-shadow: none;
+    box-shadow: inset 0 1px 0 #6a6a6a, inset 0 -2px 4px #000, 0 2px 0 #fff9, 0 8px 16px #0005;
+    transition: transform 0.15s;
+  }
+  .solid:active {
+    transform: translateY(2px);
+  }
+  .plain {
+    min-height: 48px;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  /* A paper print. It drops into place when its section arrives. */
+  .sheet {
+    position: relative;
+    display: block;
+    background: url("../assets/metal/paper.webp") center / 100% 100%;
+    box-shadow: 0 1px 2px #0005, 0 12px 18px -8px #0007;
+    rotate: var(--tilt, -1.4deg);
+    transform-origin: 50% 0;
+    transition: transform 0.6s var(--later, 0s) var(--ease-soft), opacity 0.3s var(--later, 0s);
+  }
+  .wait .sheet {
+    opacity: 0;
+    transform: translateY(-34px) rotate(5deg);
+  }
+  /* A name pressed into the metal, as on a lift panel. */
+  .pill {
+    display: grid;
+    place-items: center;
+    min-height: 60px;
+    padding: 2px 14px 0;
+    border-radius: 32px;
+    background: linear-gradient(#c9c5bf, #dedad4);
+    box-shadow: inset 0 7px 8px -3px #000b, inset 0 2px 2px #0009, inset 5px 0 7px -4px #0006, inset -5px 0 7px -4px #0006,
+      inset 0 -3px 4px -1px #0004, 0 0 0 1.5px #6b6561, 0 2px 0 1.5px #fff9;
+    color: #37322e;
+    font: 700 clamp(0.8125rem, 1.08vw, 1.0625rem) / 1.02 var(--font-pill);
+    letter-spacing: 0.045em;
+    text-align: center;
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 #fff, 0 -1px 0 #0006;
+  }
+  @media (max-width: 480px) {
+    .pill {
+      padding-inline: 8px;
+      letter-spacing: 0.02em;
+    }
+  }
+  /* The round close button on a card. */
+  .close {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .close svg {
+    width: 28px;
+    height: 28px;
+    padding: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, #6d6d70, #1a1a1b 62%, #050505);
+    box-shadow: 0 1px 3px #0008;
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
   /* A black metal button. */
   .dome {
     display: grid;
@@ -156,11 +252,6 @@
     background: #fff;
     transform: scaleX(0);
     transform-origin: left;
-  }
-  .label {
-    font: 500 17px/1.4 var(--font-sans);
-    text-decoration: underline 1.5px;
-    text-underline-offset: 4px;
   }
   .text-link {
     position: relative;

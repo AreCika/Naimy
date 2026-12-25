@@ -3,9 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const pages = [
   '/',
-  '/about/',
   '/playground/',
-  '/contact/',
   '/work/buybye/',
   '/work/urban/',
   '/work/firebender/',
@@ -43,15 +41,6 @@ for (const width of [390, 768, 1440]) {
         else expect(shown).toBe(0);
         await expect(page.locator('a .note')).toHaveCount(0);
 
-        // At the end of the page the notes button sits clear of the footer links.
-        await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
-        const button = await page.locator('.notes-button.corner').boundingBox();
-        expect(!!button).toBe(width > 860);
-        for (const link of await page.locator('footer :is(a, button)').all()) {
-          const box = (await link.boundingBox())!;
-          const apart = !button || box.y + box.height <= button.y || box.x + box.width <= button.x;
-          expect(apart, await link.innerText()).toBe(true);
-        }
         expect(errors).toEqual([]);
       });
     }
@@ -129,7 +118,7 @@ test.describe('phone menu', () => {
         requestAnimationFrame(look);
       });
     });
-    await page.goto('/about/');
+    await page.goto('/playground/');
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => (window as any).seen)).toBe(false);
   });
@@ -138,7 +127,7 @@ test.describe('phone menu', () => {
     await page.goto('/');
     await page.locator('#menu-button').click();
     await page.locator('#menu').getByRole('link', { name: 'About' }).click();
-    await expect(page).toHaveURL('/about/');
+    await expect(page).toHaveURL('/#about');
     await expect(page.locator('#menu')).toBeHidden();
   });
 
@@ -153,41 +142,50 @@ test.describe('phone menu', () => {
   });
 });
 
-test.describe('contact details', () => {
+test.describe('contact', () => {
   const email = 'naimyfaqihah30@gmail.com';
 
-  for (const path of ['/about/', '/contact/']) {
-    test(`${path} copies the email`, async ({ page, context, browserName }) => {
-      test.skip(browserName !== 'chromium', 'Only Chromium can grant clipboard access');
-      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await page.goto(path);
-      await page.getByRole('button', { name: 'Copy email' }).click();
-      await expect(page.getByRole('status')).toHaveText('Email copied');
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(email);
-    });
+  test('the button copies the email and says so for 2 seconds', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can grant clipboard access');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/#contact');
+    const copy = page.locator('#copy');
+    await expect(copy).toHaveText(`Copy ${email}`);
+    await copy.click();
+    await expect(copy).toHaveText('Copied');
+    await expect(page.locator('#contact').getByRole('status')).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(email);
+    await page.waitForTimeout(1500);
+    await expect(copy).toHaveText('Copied');
+    await expect(copy).toHaveText(`Copy ${email}`);
+    await expect(page.locator('#contact').getByRole('status')).toBeEmpty();
+  });
 
-    test(`${path} shows the email when copying fails`, async ({ page }) => {
-      await page.addInitScript(() => {
-        navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
-      });
-      await page.goto(path);
-      await page.getByRole('button', { name: 'Copy email' }).click();
-      await expect(page.getByRole('status')).toHaveText(email);
+  test('the button shows the email when copying fails', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'));
     });
+    await page.goto('/#contact');
+    const copy = page.locator('#copy');
+    await copy.click();
+    await expect(copy).toHaveText(email);
+    await expect(page.locator('#contact').getByRole('status')).toHaveText(email);
+    await expect(copy).toHaveText(`Copy ${email}`);
+  });
 
-    test(`${path} is marked as the current page`, async ({ page }) => {
-      await page.goto(path);
-      const current = page.locator('#menu [aria-current="page"]');
-      await expect(current).toHaveCount(1);
-      await expect(current).toHaveAttribute('href', path);
-    });
-  }
-
-  test('the headline on Contact is a mailto link', async ({ page }) => {
-    await page.goto('/contact/');
-    await expect(page.locator('h1 a')).toHaveAttribute('href', `mailto:${email}`);
+  test('"Email me" is a mailto link', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Email me' })).toHaveAttribute('href', `mailto:${email}`);
   });
 });
+
+for (const [from, to] of [['/about/', '/#about'], ['/about', '/#about'], ['/contact/', '/#contact'], ['/contact', '/#contact']]) {
+  test(`${from} leads to ${to}`, async ({ page }) => {
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+    await expect(page.locator(`${to.slice(1)} h2`)).toBeInViewport();
+  });
+}
 
 test('every internal link returns 200', async ({ page, request }) => {
   const links = new Set<string>();
@@ -198,7 +196,7 @@ test('every internal link returns 200', async ({ page, request }) => {
     }
   }
   const rows = ['/#buybye', '/#urban', '/#firebender', '/#laptop-box'];
-  expect([...links].sort()).toEqual([...pages, ...rows, '/#work', '/naimy-resume.pdf'].sort());
+  expect([...links].sort()).toEqual([...pages, ...rows, '/#work', '/#about', '/#skills', '/#contact', '/naimy-resume.pdf'].sort());
   for (const href of links) expect((await request.get(href)).status(), href).toBe(200);
 });
 
@@ -308,7 +306,7 @@ test.describe('case studies', () => {
   }
 });
 
-for (const [path, name] of [['/about/', 'View resume'], ['/contact/', 'View resume'], ['/', 'Resume']]) {
+for (const [path, name] of [['/', 'Open my resume'], ['/', 'Resume']]) {
   test(`${name} on ${path} opens the PDF`, async ({ page, request }) => {
     await page.goto(path);
     const href = await page.getByRole('link', { name, exact: true }).getAttribute('href');
@@ -510,7 +508,7 @@ test.describe('motion switch', () => {
     await expect(root(page)).toHaveClass(/\bmotion\b/);
     await page.getByRole('button', { name: 'Motion on' }).click();
     await expect(page.getByRole('button', { name: 'Motion off' })).toBeVisible();
-    await page.goto('/about/');
+    await page.goto('/playground/');
     await expect(root(page)).not.toHaveClass(/\bmotion\b/);
     await expect(page.getByRole('button', { name: 'Motion off' })).toBeVisible();
 
@@ -525,7 +523,7 @@ test.describe('motion switch', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await page.getByRole('button', { name: 'Motion off' }).click();
-    await page.goto('/about/');
+    await page.goto('/playground/');
     await expect(page.getByRole('button', { name: 'Motion on' })).toBeVisible();
   });
 
@@ -582,50 +580,51 @@ test.describe('motion switch', () => {
   }
 });
 
-test('the notes show, stay shown on another page, and hide again', async ({ page }) => {
-  await page.goto('/');
-  const notes = page.locator('.note');
-  await expect(notes.first()).toBeHidden();
-  await page.getByRole('button', { name: 'Show HCI notes' }).click();
-  for (const note of await notes.all()) await expect(note).toBeVisible();
-  await page.goto('/contact/');
-  await expect(page.getByText('Error prevention.')).toBeVisible();
-  await page.getByRole('button', { name: 'Hide HCI notes' }).click();
-  for (const note of await notes.all()) await expect(note).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Show HCI notes' })).toBeVisible();
-});
+for (const width of [390, 861, 1440]) {
+  test(`the notes button in the header works, and is remembered, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'HCI notes', exact: true });
+    const notes = page.locator('.note');
+    const press = async () => {
+      if (width === 390) await page.locator('#menu-button').click();
+      await button.click();
+      if (width === 390) await page.keyboard.press('Escape');
+    };
+    if (width === 390) {
+      await expect(page.locator('#notes-button')).toBeHidden();
+      await page.locator('#menu-button').click();
+    }
+    await expect(page.locator('#notes-button')).toHaveCount(1);
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    // After Sound: below it on phones, beside it on wide screens.
+    const [sound, own] = [(await page.locator('#sound-button').boundingBox())!, (await button.boundingBox())!];
+    if (width === 390) expect(own.y).toBeGreaterThan(sound.y);
+    else expect([own.x > sound.x, own.y]).toEqual([true, sound.y]);
+    if (width === 390) await page.keyboard.press('Escape');
 
-test('the notes button is in the phone menu and works there', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/playground/');
-  await expect(page.locator('.notes-button').filter({ visible: true })).toHaveCount(0);
-  await page.locator('#menu-button').click();
-  const button = page.locator('#menu .notes-button');
-  await expect(button).toHaveText('Show HCI notes', { useInnerText: true, ignoreCase: true });
-  expect((await button.boundingBox())!.y).toBeGreaterThan((await page.locator('#sound-button').boundingBox())!.y);
-  await button.click();
-  await expect(button).toHaveText('Hide HCI notes', { useInnerText: true, ignoreCase: true });
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.note').first()).toBeVisible();
-  // The same choice shows in the corner on a wide screen.
-  await page.setViewportSize({ width: 1440, height: 844 });
-  const corner = page.locator('.notes-button.corner');
-  await expect(corner).toHaveText('Hide HCI notes', { useInnerText: true });
-  await expect(button).toBeHidden();
-  await corner.click();
-  await expect(page.locator('.note').first()).toBeHidden();
-});
+    await expect(notes.first()).toBeHidden();
+    await press();
+    for (const note of await notes.all()) await expect(note).toBeVisible();
+    const pressed = page.locator('#notes-button');
+    await expect(pressed).toHaveAttribute('aria-pressed', 'true');
+    await expect(pressed).toHaveCSS('color', 'rgb(38, 38, 176)');
+    await expect(pressed).toHaveCSS('text-decoration-line', 'underline');
+    await page.goto('/playground/');
+    await expect(page.getByText('Affordance, error recovery.')).toBeVisible();
+    await expect(pressed).toHaveAttribute('aria-pressed', 'true');
+    await press();
+    for (const note of await notes.all()) await expect(note).toBeHidden();
+    await expect(pressed).toHaveAttribute('aria-pressed', 'false');
+  });
+}
 
-test('the notes button stays behind the dialog', async ({ page }) => {
-  await page.goto('/playground/');
-  const covered = () =>
-    page.locator('.notes-button.corner').evaluate((el) => {
-      const { x, y, width, height } = el.getBoundingClientRect();
-      return document.elementFromPoint(x + width / 2, y + height / 2) !== el;
-    });
-  expect(await covered()).toBe(false);
-  await page.locator('.tile').first().click();
-  expect(await covered()).toBe(true);
+test('only the pages with the old layout name its source', async ({ page }) => {
+  for (const path of [...pages, '/no-such-page']) {
+    await page.goto(path);
+    await expect(page.locator('footer').getByText('Feyza Okumus'), path).toHaveCount(path === '/' ? 0 : 1);
+    await expect(page.locator('footer .links > *'), path).toHaveText(['Playground', 'Email', 'Resume', /Motion/]);
+  }
 });
 
 test('all text shows without JavaScript, and the switches do not', async ({ browser }) => {
@@ -633,14 +632,24 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
   const page = await context.newPage();
   for (const path of pages) {
     await page.goto(`http://localhost:4321${path}`);
-    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li):not(.note, dialog *, [aria-hidden])').all()) {
+    for (const text of await page.locator('main :is(h1, h2, h3, p, dt, dd, li, summary):not(.note, dialog *, [aria-hidden], details:not([open]) div *)').all()) {
       await expect(text).toBeVisible();
       expect(await text.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     }
     await expect(page.locator('#motion-button')).toBeHidden();
-    await expect(page.locator('.notes-button').filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator('#notes-button')).toBeHidden();
     await expect(page.locator('.note:visible')).toHaveCount(0);
   }
+  await page.goto('http://localhost:4321/');
+  for (const name of ['#copy', '#play-music', '.music']) await expect(page.locator(name)).toBeHidden();
+  // The browser opens the place cards and the groups by itself.
+  await page.locator('.pin').nth(1).click();
+  const card = page.getByRole('dialog', { name: 'Melaka' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Close' }).click();
+  await expect(card).toBeHidden();
+  await page.getByText('Motion and video').click();
+  await expect(page.getByText('I make kinetic typography')).toBeVisible();
   await context.close();
 });
 
@@ -732,7 +741,7 @@ test.describe('animations', () => {
     await picture.scrollIntoViewIfNeeded();
     await page.waitForTimeout(2500);
     const box = (await picture.boundingBox())!;
-    const loose = 'body *:not(.time *, .skills *, .player *, .televisions *)';
+    const loose = 'body *:not(.time *, .player *, .televisions *)';
     await page.mouse.move(box.x + 40, box.y + 20);
     await page.waitForTimeout(400);
     const before = await boxes(page, loose);
@@ -740,39 +749,6 @@ test.describe('animations', () => {
     await page.waitForTimeout(400);
     expect(await boxes(page, loose)).toEqual(before);
     await expect(page.locator('main').getByText(/^(view|open)$/i)).toHaveCount(0);
-  });
-
-  test('the CGPA numbers end on the right values', async ({ page }) => {
-    await page.goto('/about/');
-    await page.getByText('CGPA').first().scrollIntoViewIfNeeded();
-    await expect(page.getByText('CGPA 3.62')).toBeVisible();
-    await expect(page.getByText('CGPA 3.80')).toBeVisible();
-  });
-
-  test('the skills line slides, pauses on hover, and pauses off screen', async ({ page }) => {
-    await page.goto('/');
-    const list = page.locator('.skills ul');
-    const place = () => list.evaluate((el) => getComputedStyle(el).transform);
-    const still = async () => {
-      const at = await place();
-      await page.waitForTimeout(250);
-      return (await place()) === at;
-    };
-    await page.waitForTimeout(300);
-    expect(await still()).toBe(true);
-    await page.locator('.skills').scrollIntoViewIfNeeded();
-    await expect.poll(still).toBe(false);
-    // Back to its normal speed once the scrolling ends.
-    await page.waitForTimeout(1200);
-    const x = () => list.evaluate((el) => [performance.now(), el.getBoundingClientRect().x]);
-    const [t0, x0] = await x();
-    await page.waitForTimeout(1000);
-    const [t1, x1] = await x();
-    expect(((x0 - x1) / (t1 - t0)) * 1000).toBeCloseTo(54, -1);
-    await page.locator('.skills').hover();
-    await expect.poll(still).toBe(true);
-    await page.mouse.move(5, 5);
-    await expect.poll(still).toBe(false);
   });
 
   test('the slider moves once by itself and stops for the visitor', async ({ page }) => {
@@ -1068,6 +1044,8 @@ test.describe('lift', () => {
     expect(await moves()).toBe(true);
     await play.click();
     await expect(play).toHaveText('Play');
+    // A pause takes a frame to settle.
+    await page.waitForTimeout(100);
     expect(await moves()).toBe(false);
     await play.click();
     await expect(play).toHaveText('Pause');
@@ -1095,6 +1073,7 @@ test.describe('lift', () => {
     expect(await page.evaluate(() => (window as any).asked)).toBe('reel');
     const isFull = () => page.evaluate(() => document.fullscreenElement?.className);
     await expect.poll(isFull).toBe('reel');
+    await expect(page.locator('.reel')).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.viewer output')).toHaveText('Floor 1, 2 of 6');
     await page.evaluate(() => document.exitFullscreen());
@@ -1136,8 +1115,7 @@ test.describe('lift', () => {
     await page.goto('/#work');
     const { floor, name, output, doors, play, thumbs } = lift(page);
     await expect(doors).toBeHidden();
-    await expect(play).toHaveText('Play');
-    await expect(play).toHaveAttribute('aria-disabled', 'true');
+    await expect(play).toBeHidden();
     for (const n of [3, 8, 2]) {
       await floor(n).click();
       // At once, with nothing to wait for.
@@ -1318,12 +1296,44 @@ test('the full name of the university comes first, and there are no em dashes', 
   await expect(page.locator('.intro')).toContainText(full);
 });
 
+// Counts every sound the page starts.
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    (window as any).clicks = 0;
+    // Playwright's WebKit for Windows has no Web Audio, so it gets a silent stand-in.
+    if (!('AudioContext' in window)) {
+      const level = { setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} };
+      const part = () => ({ gain: level, frequency: {}, connect: (to: unknown) => to, start: () => (window as any).clicks++, stop() {} });
+      (window as any).AudioContext = class {
+        born = performance.now();
+        sampleRate = 44100;
+        get currentTime() {
+          return (performance.now() - this.born) / 1000;
+        }
+        resume() {}
+        createGain = part;
+        createOscillator = part;
+        createBiquadFilter = part;
+        createBufferSource = part;
+        createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+      };
+      return;
+    }
+    for (const type of [OscillatorNode, AudioBufferSourceNode]) {
+      const start = type.prototype.start;
+      type.prototype.start = function (this: any, when?: number) {
+        (window as any).clicks++;
+        start.call(this, when);
+      };
+    }
+  });
+
 test.describe('header', () => {
   test('the timer runs and the battery drains with the page', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 844 });
     for (const path of pages) {
       await page.goto(path);
-      const time = page.locator('.time span');
+      const time = page.locator('#header .time span');
       const charge = () => page.locator('.battery b').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
       await expect(time).toHaveText('00:00:00');
       expect(await charge()).toBe(1);
@@ -1333,37 +1343,57 @@ test.describe('header', () => {
     }
   });
 
-  test('marks Work on the home page and on case studies', async ({ page }) => {
-    for (const [path, value] of [['/', 'page'], ['/work/urban/', 'true']]) {
+  test('marks Work on case studies and Playground', async ({ page }) => {
+    for (const path of pages.slice(1)) {
       await page.goto(path);
-      const current = page.locator('#menu [aria-current]');
-      await expect(current).toHaveText('Work');
-      await expect(current).toHaveAttribute('aria-current', value);
+      await expect(page.locator('#menu [aria-current]')).toHaveText('Work');
     }
   });
+
+  test('marks the section on screen on the home page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const marked = page.locator('#menu [aria-current]');
+    await expect(marked).toHaveCount(0);
+    for (const [selector, name] of [['#work', 'Work'], ['.places', 'Work'], ['#about', 'About'], ['#skills', 'What I do'], ['#contact', 'Contact'], ['#about', 'About']]) {
+      await page.locator(selector).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(marked).toHaveText([name]);
+    }
+    // On a tall screen Contact stays low, but the end of the page is still Contact.
+    await page.setViewportSize({ width: 1440, height: 2000 });
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await expect(marked).toHaveText(['Contact']);
+  });
+
+  for (const width of [390, 1440]) {
+    for (const from of ['/', '/work/urban/']) {
+      test(`all four links lead to their sections from ${from} at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [name, id] of [['Work', 'work'], ['About', 'about'], ['What I do', 'skills'], ['Contact', 'contact']]) {
+          await page.goto(from);
+          if (width === 390) await page.locator('#menu-button').click();
+          await page.locator('#menu').getByRole('link', { name, exact: true }).click();
+          await expect(page).toHaveURL(`/#${id}`);
+          await expect(page.locator('#menu [aria-current]')).toHaveText([name]);
+          // The section starts below the header, or the page has ended.
+          const place = () => page.locator(`#${id}`).evaluate((el) => {
+            const { top } = el.getBoundingClientRect();
+            const ended = Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1;
+            return Math.abs(top - 64) < 3 || (ended && top > 64);
+          });
+          await expect.poll(place).toBe(true);
+          const heading = page.locator(`#${id} h2`);
+          if (width === 1440) await expect(heading).toBeInViewport({ ratio: 1 });
+          expect((await heading.boundingBox())!.y).toBeGreaterThan(60);
+        }
+      });
+    }
+  }
 
   for (const width of [390, 1440]) {
     test(`sound starts off and clicks on buttons once on at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.addInitScript(() => {
-        (window as any).clicks = 0;
-        // Playwright's WebKit for Windows has no Web Audio, so it gets a silent stand-in.
-        if (!('AudioContext' in window)) {
-          const level = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
-          (window as any).AudioContext = class {
-            currentTime = 0;
-            resume() {}
-            createGain = () => ({ gain: level, connect() {} });
-            createOscillator = () => ({ frequency: {}, connect: (to: unknown) => to, start: () => (window as any).clicks++, stop() {} });
-          };
-          return;
-        }
-        const start = OscillatorNode.prototype.start;
-        OscillatorNode.prototype.start = function (when) {
-          (window as any).clicks++;
-          start.call(this, when);
-        };
-      });
+      await listen(page);
       await page.goto('/');
       const clicks = () => page.evaluate(() => (window as any).clicks);
       const next = page.getByRole('button', { name: 'Next project' });
@@ -1401,10 +1431,10 @@ test.describe('header', () => {
     await page.goto('/');
     const sound = page.locator('#sound-button');
     await sound.click();
-    await page.goto('/about/');
+    await page.goto('/playground/');
     await expect(sound).toHaveText('Sound on');
     await sound.click();
-    await page.goto('/contact/');
+    await page.goto('/work/urban/');
     await expect(sound).toHaveText('Sound off');
     await sound.click();
     const visit = await browser.newContext();
@@ -1413,6 +1443,303 @@ test.describe('header', () => {
     await expect(fresh.locator('#sound-button')).toHaveText('Sound off');
     await visit.close();
   });
+});
+
+test.describe('results, places and skills', () => {
+  test('the sleeve holds the three results', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.results dt')).toHaveText(["Bachelor's degree", 'Diploma in IT', 'AniFood Industry']);
+    await expect(page.locator('.results dd')).toHaveText([/^3.62 CGPA/, /^3.80 CGPA/, /^Best Video/]);
+  });
+
+  for (const [what, selector, width] of [['pin', '.pin', 1440], ['pin', '.pin', 390], ['place button', '.cities button', 390]] as const) {
+    test(`each ${what} opens its card at ${width}px, and it closes three ways`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      for (const [i, name] of ['Kuala Lumpur', 'Melaka', 'Johor Bahru'].entries()) {
+        const opener = page.locator(selector).nth(i);
+        const card = page.getByRole('dialog', { name });
+        // The pins stand close together on a phone, so some are reached with the keyboard there.
+        const closings = [
+          () => page.keyboard.press('Escape'),
+          () => card.getByRole('button', { name: 'Close' }).click(),
+          () => page.mouse.click(6, 420),
+        ];
+        for (const close of closings) {
+          if (what === 'pin' && width === 390) await opener.press('Enter');
+          else await opener.click();
+          await expect(card).toBeVisible();
+          expect(await card.evaluate((el) => el.matches(':modal'))).toBe(true);
+          expect(await card.locator('li').count()).toBe([1, 4, 3][i]);
+          await close();
+          await expect(card).toBeHidden();
+          await expect(opener).toBeFocused();
+        }
+      }
+    });
+  }
+
+  for (const width of [390, 1440]) {
+    test(`a place without a photo leaves no gap at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      expect(await page.content()).not.toMatch(/add a photo/i);
+      for (const card of await page.locator('.places dialog').all()) {
+        await card.evaluate((el: HTMLDialogElement) => el.showModal());
+        await expect(card.locator('.photo')).toHaveCount(0);
+        const gap = await card.evaluate((el) => {
+          const paper = el.querySelector('.paper')!;
+          const { paddingLeft, paddingRight } = getComputedStyle(paper);
+          return paper.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - el.querySelector('ul')!.clientWidth;
+        });
+        expect(Math.abs(gap)).toBeLessThan(1);
+        await card.evaluate((el: HTMLDialogElement) => el.close());
+      }
+    });
+  }
+
+  test('a tall card can be scrolled on a short screen', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 320 });
+    await page.goto('/');
+    await page.locator('.cities button').nth(1).click();
+    const card = page.getByRole('dialog', { name: 'Melaka' });
+    await card.getByText('Media crew').scrollIntoViewIfNeeded();
+    await expect(card.getByText('Media crew')).toBeInViewport({ ratio: 1 });
+    await card.getByRole('button', { name: 'Close' }).click();
+    await expect(card).toBeHidden();
+  });
+
+  for (const how of ['mouse', 'keyboard']) {
+    test(`one group is open at a time by ${how}`, async ({ page }) => {
+      await page.goto('/');
+      const groups = page.locator('#skills details');
+      await expect(groups).toHaveCount(4);
+      await expect(groups.first()).toHaveAttribute('open');
+      for (const i of [1, 2, 3, 0]) {
+        const name = groups.nth(i).locator('summary');
+        if (how === 'mouse') await name.click();
+        else await name.press('Enter');
+        await expect(page.locator('#skills details[open]')).toHaveCount(1);
+        await expect(groups.nth(i).locator('p')).toBeInViewport();
+      }
+      await groups.first().locator('summary').press('Enter');
+      await expect(page.locator('#skills details[open]')).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('music card', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const parts = (page: Page) => {
+    const card = page.getByRole('region', { name: 'Music player' });
+    const button = (name: string) => card.getByRole('button', { name, exact: true });
+    return { card, button, song: card.locator('strong'), now: card.locator('.now'), open: page.getByRole('button', { name: 'Play music', exact: true }).and(page.locator('#play-music')) };
+  };
+  const sounds = (page: Page) => page.evaluate(() => (window as any).clicks as number);
+  const arrived = (page: Page) => expect(page.locator('.music')).not.toHaveClass(/arriving/);
+
+  test('makes no sound before a press, then plays, pauses and changes song', async ({ page }) => {
+    await listen(page);
+    await page.goto('/');
+    const { card, button, song, now } = parts(page);
+    await arrived(page);
+    await page.mouse.wheel(0, 900);
+    await page.getByRole('button', { name: 'Next project' }).click();
+    await button('Next song').click();
+    await expect(song).toHaveText('Night loop');
+    await button('Previous song').click();
+    await expect(song).toHaveText('Slow loop');
+    await page.waitForTimeout(400);
+    expect(await sounds(page)).toBe(0);
+    await expect(now).toHaveText('0:00');
+
+    await button('Play music').click();
+    await expect(now).toHaveText('0:02', { timeout: 8000 });
+    expect(await sounds(page)).toBeGreaterThan(5);
+    await expect(card.locator('.wave i').first()).not.toHaveCSS('animation-name', 'none');
+    for (const name of ['Night loop', 'Bright loop', 'Slow loop']) {
+      await button('Next song').click();
+      await expect(song).toHaveText(name);
+    }
+    await button('Previous song').click();
+    await expect(song).toHaveText('Bright loop');
+    await expect(now).toHaveText('0:01', { timeout: 8000 });
+    await button('Pause music').click();
+    const [at, made] = [await now.innerText(), await sounds(page)];
+    await page.waitForTimeout(1200);
+    expect([await now.innerText(), await sounds(page)]).toEqual([at, made]);
+    await expect(button('Play music')).toBeVisible();
+  });
+
+  test('stops when the visitor leaves the page', async ({ page }) => {
+    await listen(page);
+    await page.goto('/');
+    await parts(page).button('Play music').click();
+    await expect(parts(page).button('Pause music')).toBeVisible();
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+    await expect(parts(page).button('Play music')).toBeVisible();
+    const made = await sounds(page);
+    await page.waitForTimeout(500);
+    expect(await sounds(page)).toBe(made);
+  });
+
+  test('closes, comes back with the button, and stays closed for the visit', async ({ page, browser }) => {
+    await listen(page);
+    await page.goto('/');
+    const { card, button, open } = parts(page);
+    await expect(open).toBeHidden();
+    await button('Play music').click();
+    await button('Close music player').click();
+    await expect(card).toBeHidden();
+    await expect(open).toBeFocused();
+    const made = await sounds(page);
+    await page.waitForTimeout(500);
+    expect(await sounds(page)).toBe(made);
+
+    await page.goto('/playground/');
+    await expect(page.locator('.music, #play-music')).toHaveCount(0);
+    await page.goto('/');
+    await expect(open).toBeVisible();
+    await expect(card).toBeHidden();
+    await open.click();
+    await expect(card).toBeVisible();
+    await expect(open).toBeHidden();
+    await expect(button('Pause music')).toBeFocused();
+    await page.reload();
+    await expect(card).toBeVisible();
+    await button('Close music player').click();
+
+    const visit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const fresh = await visit.newPage();
+    await fresh.goto('http://localhost:4321/');
+    await expect(fresh.locator('.music')).toBeVisible();
+    await visit.close();
+  });
+
+  test('starts closed on a phone, with the button under the player', async ({ page }) => {
+    await listen(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const { card, button, open } = parts(page);
+    await expect(card).toBeHidden();
+    const [player, own] = [(await page.locator('.player').boundingBox())!, (await open.boundingBox())!];
+    expect(own.y).toBeGreaterThan(player.y + player.height - 60);
+    expect(own.height).toBeGreaterThanOrEqual(44);
+    await open.click();
+    await expect(button('Pause music')).toBeInViewport();
+    await arrived(page);
+    await button('Pause music').click();
+    await button('Close music player').click();
+    await expect(open).toBeVisible();
+  });
+
+  test('moves by drag and arrow keys, and cannot leave the screen', async ({ page }) => {
+    await page.goto('/');
+    const { card, button } = parts(page);
+    await arrived(page);
+    const grip = button('Move the music player. Drag it, or use the arrow keys.');
+    const box = async () => (await card.boundingBox())!;
+    const inside = async () => {
+      const { x, y, width, height } = await box();
+      const size = page.viewportSize()!;
+      // The header takes the top 60px.
+      return x >= 7 && y >= 60 && x + width <= size.width - 7 && y + height <= size.height - 7;
+    };
+    const drag = async (x: number, y: number) => {
+      const at = await grip.boundingBox();
+      await page.mouse.move(at!.x + 60, at!.y + 25);
+      await page.mouse.down();
+      await page.mouse.move(at!.x + 60 + x, at!.y + 25 + y, { steps: 5 });
+      await page.mouse.up();
+    };
+    const start = await box();
+    await drag(-500, -300);
+    const dragged = await box();
+    expect([dragged.x - start.x, dragged.y - start.y].map(Math.round)).toEqual([-500, -300]);
+    await page.mouse.move(700, 100);
+    expect(await box()).toEqual(dragged);
+
+    for (const [key, x, y] of [['ArrowLeft', -24, 0], ['ArrowUp', 0, -24], ['ArrowRight', 24, 0], ['ArrowDown', 0, 24]] as const) {
+      const before = await box();
+      await grip.press(key);
+      const after = await box();
+      expect([after.x - before.x, after.y - before.y].map(Math.round)).toEqual([x, y]);
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    for (const [x, y] of [[-3000, -3000], [3000, 3000], [-3000, 3000], [3000, -3000]]) {
+      await drag(x, y);
+      expect(await inside()).toBe(true);
+    }
+    // Where the visitor put it, it stays, even over the lift.
+    await page.locator('#work').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    expect(await inside()).toBe(true);
+    for (const [width, height] of [[900, 500], [390, 700], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(inside).toBe(true);
+    }
+  });
+
+  test('comes back up under the mouse and for the keyboard, but not after a mouse press', async ({ page }) => {
+    await page.goto('/');
+    const { card, button } = parts(page);
+    await arrived(page);
+    await button('Next song').click();
+    await page.mouse.move(300, 300);
+    const top = async () => (await card.boundingBox())!.y;
+    const up = await top();
+    await page.locator('#contact').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect.poll(top).toBeGreaterThan(up + 80);
+    await page.mouse.move(1300, (await top()) + 10);
+    await expect.poll(top).toBeCloseTo(up, 0);
+    await page.mouse.move(300, 300);
+    await expect.poll(top).toBeGreaterThan(up + 80);
+    await button('Previous song').press('Shift+Tab');
+    await expect.poll(top).toBeCloseTo(up, 0);
+  });
+
+  test('works with motion off, without moving bars', async ({ page }) => {
+    await listen(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const { card, button, now } = parts(page);
+    await button('Play music').click();
+    await expect(now).toHaveText('0:01', { timeout: 8000 });
+    await expect(card.locator('.wave i').first()).toHaveCSS('animation-name', 'none');
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  });
+
+  for (const [width, height] of [[390, 844], [861, 900], [1024, 768], [1366, 768], [1440, 900]]) {
+    test(`never covers a button that matters at ${width} x ${height}`, async ({ page }) => {
+      // Motion off, so the card is in its place at once.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      if (width === 390) await page.locator('#play-music').click();
+      await page.mouse.move(5, 5);
+      const covered = await page.evaluate(async () => {
+        (document.activeElement as HTMLElement).blur();
+        const found: string[] = [];
+        let shown = 0;
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight + 40; y += 40) {
+          scrollTo({ top: y, behavior: 'instant' });
+          await frame();
+          await frame();
+          const cards = [...document.querySelectorAll('.music, .music .close')].map((el) => el.getBoundingClientRect()).filter((c) => c.top < innerHeight);
+          if (cards[0]?.top < innerHeight - 100) shown++;
+          for (const el of document.querySelectorAll('.floor, .player .key, #contact :is(a, button), footer :is(a, button)')) {
+            const b = el.getBoundingClientRect();
+            if (b.top >= innerHeight || b.bottom <= 0) continue;
+            if (cards.some((c) => c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top)) found.push(`${y} ${el.className} ${el.textContent}`);
+          }
+        }
+        return { found, shown };
+      });
+      expect(covered.found).toEqual([]);
+      // It is really there for the rest of the page.
+      expect(covered.shown).toBeGreaterThan(20);
+    });
+  }
 });
 
 test.describe('accessibility', () => {
@@ -1440,15 +1767,30 @@ test.describe('accessibility', () => {
   });
 
   for (const width of [390, 1440]) {
+    test(`axe finds nothing with a place card or the music card open at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      if (width === 390) await page.locator('#play-music').click();
+      await expect(page.locator('.music')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator(width === 390 ? '.cities button' : '.pin').nth(1).click();
+      await expect(page.getByRole('dialog', { name: 'Melaka' })).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    });
+  }
+
+  for (const width of [390, 1440]) {
     for (const path of pages) {
       test(`the keyboard reaches everything in order on ${path} at ${width}px`, async ({ page, browserName }) => {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(path);
         // Safari's Tab key passes over links unless its settings say otherwise.
         const links = browserName === 'webkit' ? '' : 'a[href], ';
-        const controls = page.locator(`${links}button, input, [tabindex="0"]`).filter({ visible: true });
+        const controls = page.locator(`${links}button, input, summary, [tabindex="0"]`).filter({ visible: true });
         const wanted = await controls.count();
         for (let i = 0; i < wanted; i++) {
+          // The cameras' arrows come and go one frame after the row scrolls.
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
           await page.keyboard.press('Tab');
           const here = () => controls.evaluateAll((all) => {
             const el = document.activeElement!;
@@ -1476,10 +1818,10 @@ test('an unknown address shows the 404 page with a link home', async ({ page }) 
 });
 
 test('the favicon, share picture and robots.txt are there', async ({ page, request }) => {
-  await page.goto('/about/');
+  await page.goto('/playground/');
   const share = await page.locator('meta[property="og:image"]').getAttribute('content');
   expect(share).toBe('https://naimy.netlify.app/share.jpg');
-  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://naimy.netlify.app/about/');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://naimy.netlify.app/playground/');
   for (const path of ['/favicon.png', '/share.jpg', '/robots.txt']) expect((await request.get(path)).status()).toBe(200);
 });
 

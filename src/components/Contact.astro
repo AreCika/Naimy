@@ -1,0 +1,70 @@
+---
+import lettering from '../assets/metal/naimy.webp';
+import { email } from '../site';
+---
+<section id="contact" aria-labelledby="contact-heading">
+  <img src={lettering.src} width={lettering.width} height={lettering.height} alt="" aria-hidden="true" loading="lazy" />
+  <div>
+    <h2 class="heading" id="contact-heading">Get in touch</h2>
+    <p>I'm free for an internship from 15 March to 27 August 2027. I'm based in Johor Bahru, and I speak Malay and English.</p>
+    <a class="solid" href={`mailto:${email}`}>Email me</a>
+    <button type="button" class="plain" id="copy" data-email={email}>Copy {email}</button>
+    <span class="sr-only" role="status"></span>
+  </div>
+</section>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#copy')!;
+  const status = document.querySelector('#contact [role="status"]')!;
+  const label = button.textContent;
+  const email = button.dataset.email!;
+  let timer = 0;
+
+  button.addEventListener('click', async () => {
+    let result = 'Copied';
+    try {
+      await navigator.clipboard.writeText(email);
+    } catch {
+      result = email;
+    }
+    button.textContent = status.textContent = result;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      button.textContent = label;
+      status.textContent = '';
+    }, 2000);
+  });
+</script>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: clamp(40px, 7vw, 120px);
+    padding: clamp(60px, 7vw, 110px) var(--spacing-gut) 100px;
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  img {
+    width: 100%;
+    height: auto;
+  }
+  p {
+    max-width: 40ch;
+    margin: 20px 0 28px;
+  }
+  #copy {
+    display: flex;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  :global(html:not(.js)) #copy {
+    display: none;
+  }
+  @media (max-width: 860px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

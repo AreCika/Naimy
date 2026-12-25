@@ -29,7 +29,7 @@ import { floors } from '../floors';
     </div>
   </div>
   <div class="lift">
-    <h2 id="work-heading">Going up?</h2>
+    <h2 class="heading" id="work-heading">Going up?</h2>
     <div class="card">
       <Magnet shape="n" />
       <Magnet shape="moon" class="moon" />
@@ -53,7 +53,7 @@ import { floors } from '../floors';
     </div>
     <div class="panel" role="group" aria-label="Lift buttons, one floor for each project">
       {floors.map(({ id, short }, floor) => (
-        <button type="button" class="floor" data-id={id} aria-pressed={String(!floor)}><span class="name">{short}</span><span class="dome">{floor + 1}</span></button>
+        <button type="button" class="floor" data-id={id} aria-pressed={String(!floor)}><span class="pill">{short}</span><span class="dome">{floor + 1}</span></button>
       ))}
     </div>
   </div>
@@ -88,7 +88,7 @@ import { floors } from '../floors';
 
   const clock = slideshow(viewer, () => put((at + 1) % pictures[floor].length), (on, motion) => {
     play.textContent = on ? 'Pause' : 'Play';
-    play.setAttribute('aria-disabled', String(!motion));
+    play.hidden = !motion;
     // Read out only the changes the visitor makes.
     output.setAttribute('aria-live', on ? 'off' : 'polite');
   });
@@ -316,10 +316,6 @@ import { floors } from '../floors';
     margin-bottom: 30px;
     color: #4a4643;
     font-size: clamp(2rem, 3.5vw, 3.3rem);
-    font-weight: 600;
-    line-height: 0.96;
-    letter-spacing: -0.025em;
-    text-transform: uppercase;
     text-shadow: 0 1px 0 #ffffffb8, 0 2px 2px #ffffff5c, 0 -1px 1px #000000d9;
   }
   .card {
@@ -427,22 +423,6 @@ import { floors } from '../floors';
   .floor:nth-child(even) .dome {
     order: -1;
   }
-  .name {
-    display: grid;
-    place-items: center;
-    min-height: 60px;
-    padding: 2px 14px 0;
-    border-radius: 32px;
-    background: linear-gradient(#c9c5bf, #dedad4);
-    box-shadow: inset 0 7px 8px -3px #000b, inset 0 2px 2px #0009, inset 5px 0 7px -4px #0006, inset -5px 0 7px -4px #0006,
-      inset 0 -3px 4px -1px #0004, 0 0 0 1.5px #6b6561, 0 2px 0 1.5px #fff9;
-    color: #37322e;
-    font: 700 clamp(0.8125rem, 1.08vw, 1.0625rem) / 1.02 var(--font-pill);
-    letter-spacing: 0.045em;
-    text-align: center;
-    text-transform: uppercase;
-    text-shadow: 0 1px 0 #fff, 0 -1px 0 #0006;
-  }
   .floor .dome {
     width: var(--dome);
     height: var(--dome);
@@ -511,10 +491,6 @@ import { floors } from '../floors';
     }
   }
   @media (max-width: 480px) {
-    .name {
-      padding-inline: 8px;
-      letter-spacing: 0.02em;
-    }
     .panel {
       gap: 10px 8px;
     }

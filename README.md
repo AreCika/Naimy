@@ -1,6 +1,6 @@
 # Naimy Faqihah, portfolio
 
-The portfolio of Naimy Faqihah, who studies interactive media at Universiti Teknikal Malaysia Melaka (UTeM). It has a Work page, four case studies, About, Playground and Contact. It is a static site made with Astro, Tailwind CSS and Motion, and Netlify publishes the main branch at https://naimy.netlify.app.
+The portfolio of Naimy Faqihah, who studies interactive media at Universiti Teknikal Malaysia Melaka (UTeM). The home page has the work, results, places, about, skills and contact sections. There are also four case studies and a Playground page. It is a static site made with Astro, Tailwind CSS and Motion, and Netlify publishes the main branch at https://naimy.netlify.app.
 
 ## Run it
 

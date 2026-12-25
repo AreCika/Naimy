@@ -1,25 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
-import Note from '../components/Note.astro';
+import About from '../components/About.astro';
 import Cameras from '../components/Cameras.astro';
+import Contact from '../components/Contact.astro';
 import Lift from '../components/Lift.astro';
+import Music from '../components/Music.astro';
+import Note from '../components/Note.astro';
 import Opening from '../components/Opening.astro';
+import Places from '../components/Places.astro';
 import Prints from '../components/Prints.astro';
+import Results from '../components/Results.astro';
+import Skills from '../components/Skills.astro';
 import { projects } from '../floors';
 
 const summary = 'Naimy Faqihah studies interactive media at Universiti Teknikal Malaysia Melaka (UTeM) and designs apps, videos and print.';
-const skills = ['UI/UX design', 'Motion graphics', 'Editorial', 'Packaging', 'Interactive media'];
-const alsoBuilt = [
-  ['EnglishQuest', 'Final year project. A mobile app with game-based lessons in English grammar and vocabulary for Year 4 to Year 6 pupils.', 'Flutter, Firebase, Unity'],
-  ['North Heritage AR', 'Printed cards turn into four 3D landmarks from northern Malaysia, with facts and audio.', 'Unity, Figma'],
-  ['VR Interactive Environment', '3D spaces with object interaction and voice commands.', 'Unity'],
-];
 ---
-<Base title="Work" description={summary}>
+<Base title="Portfolio" description={summary}>
   <Fragment slot="wide">
     <Opening projects={projects} />
     <div class="wrap">
       <Note title="Match between system and real world">The first lines say who Naimy is and what Naimy makes, in plain words.</Note>
+      <Note title="User control and freedom">The music only starts when you press play. You can move the card or close it.</Note>
     </div>
     <Prints />
     <Lift />
@@ -32,86 +33,23 @@ const alsoBuilt = [
     <div class="wrap">
       <Note title="Affordance">The next camera is cut off at the edge, so you can tell the row keeps going.</Note>
     </div>
+    <Results />
+    <div class="wrap">
+      <Note title="Chunking">The results are grouped under short labels, so a recruiter can find things quickly.</Note>
+    </div>
+    <Places />
+    <div class="wrap">
+      <Note title="Natural mapping">Each pin is where the place is on the map, so you can find it without reading a list.</Note>
+    </div>
+    <About />
+    <Skills />
+    <div class="wrap">
+      <Note title="Progressive disclosure">One group is open at a time, so the list stays short.</Note>
+    </div>
+    <Contact />
+    <div class="wrap">
+      <Note title="Feedback, error prevention">Copying the address avoids typing mistakes, and a short message tells you it worked.</Note>
+    </div>
+    <Music />
   </Fragment>
-  <div class="skills" role="group" aria-label="What I do">
-    <ul>
-      {[0, 1, 2, 3].map((copy) => skills.map((skill) => <li aria-hidden={copy ? 'true' : undefined}>{skill}</li>))}
-    </ul>
-  </div>
-  <section class="also">
-    <h2 class="label">Also built</h2>
-    <ul>
-      {alsoBuilt.map(([name, text, tools]) => <li><h3>{name}</h3><p>{text}</p><p class="tools">{tools}</p></li>)}
-    </ul>
-  </section>
 </Base>
-
-<style>
-  .skills {
-    margin: 96px calc(50% - 50vw) 0;
-    padding: 6px 0 14px;
-    overflow: hidden;
-  }
-  .skills ul {
-    display: flex;
-    flex-wrap: wrap;
-    padding-inline: 24px;
-    font: 400 28px/1.15 var(--font-sans);
-    letter-spacing: -0.03em;
-  }
-  .skills li {
-    padding-right: 0.45em;
-    white-space: nowrap;
-  }
-  .skills li::after {
-    content: "";
-    display: inline-block;
-    width: 0.16em;
-    height: 0.16em;
-    margin-left: 0.45em;
-    border-radius: 50%;
-    background: currentColor;
-    vertical-align: 0.24em;
-  }
-  :global(html:not(.motion)) .skills li[aria-hidden] {
-    display: none;
-  }
-  :global(.motion) .skills ul {
-    flex-wrap: nowrap;
-    width: max-content;
-    padding: 0;
-    font-size: clamp(40px, 6vw, 84px);
-  }
-  .also {
-    padding-top: 88px;
-  }
-  .also ul {
-    margin-top: 36px;
-  }
-  .also li {
-    display: grid;
-    grid-template-columns: 475fr 445fr 200fr;
-    padding: 22px 0;
-    border-top: 1px solid var(--color-rule);
-  }
-  h3 {
-    font: 500 22px/1.3 var(--font-sans);
-    letter-spacing: -0.01em;
-  }
-  p {
-    padding-right: 32px;
-  }
-  .tools {
-    padding: 0;
-    text-align: right;
-  }
-  @media (max-width: 860px) {
-    .also li {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 6px;
-    }
-    .tools {
-      text-align: left;
-    }
-  }
-</style>

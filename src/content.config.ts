@@ -10,7 +10,6 @@ const projects = defineCollection({
       order: z.number(),
       summary: z.string(),
       intro: z.string(),
-      scope: z.string(),
       tag: z.string(),
       short: z.string().optional(),
       lift: z.array(z.string()),

@@ -25,7 +25,7 @@ function onView(trigger: Element, ...[targets, keyframes, options]: Parameters<t
 }
 
 // Runs an endless animation only while it is on screen.
-function loop(trigger: Element, animation: AnimationPlaybackControls | Animation) {
+function loop(trigger: Element, animation: AnimationPlaybackControls) {
   animation.pause();
   const off = inView(trigger, () => {
     animation.play();
@@ -33,7 +33,7 @@ function loop(trigger: Element, animation: AnimationPlaybackControls | Animation
   });
   return (gently = false) => {
     off();
-    if (gently && 'stop' in animation) animation.stop();
+    if (gently) animation.stop();
     else animation.cancel();
   };
 }
@@ -46,10 +46,6 @@ function splitLetters(title: HTMLElement) {
   const line = document.createElement('span');
   line.ariaHidden = 'true';
   for (const node of title.childNodes) {
-    if (node.nodeType !== Node.TEXT_NODE) {
-      line.append(node.cloneNode());
-      continue;
-    }
     let at = 0;
     for (const part of node.textContent!.split(/(\s+)/)) {
       if (!part.trim()) line.append(part);
@@ -89,27 +85,24 @@ const stage = document.querySelector<HTMLElement>('.stage');
 let drops: AnimationPlaybackControls[] = [];
 
 function entrances() {
-  if (title && !title.querySelector('a')) {
+  if (title) {
     splitLetters(title);
     const letters = all('.letter', title);
     finishable(
       animate(letters, { transform: rise, '--weight': [400, 600] }, { ease, duration: 0.85, delay: stagger(0.032) }),
     );
-  } else if (title) finishable(animate(title, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9 }));
+  }
   const ledes = all('.lede');
   if (ledes.length) finishable(animate(ledes, { opacity: [0, 1], y: [24, 0] }, { ease, duration: 0.9, delay: 0.45 }));
 
   const wipe = { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'] };
   const wiping = { duration: 1.1, ease: [0.7, 0, 0.15, 1] as const };
-  for (const picture of all('.tile img, .portrait-frame, [data-part] > div > :is(img, .flow), .two img')) {
+  for (const picture of all('.tile img, [data-part] > div > :is(img, .flow), .two img')) {
     onView(picture, picture, wipe, { ...wiping, delay: 0.1 });
   }
 
   for (const paragraph of all('.big')) {
     onView(paragraph, splitWords(paragraph), { opacity: [0.28, 1] }, { duration: 0.5, delay: stagger(0.06, { startDelay: 0.15 }) });
-  }
-  for (const list of all('.also')) {
-    onView(list, all('li', list), { opacity: [0, 1], y: [24, 0] }, { duration: 0.7, delay: stagger(0.12) });
   }
   for (const strip of all('.strip')) {
     // Firefox snaps to the pages where they are mid-slide, which scrolls the strip.
@@ -119,31 +112,13 @@ function entrances() {
     );
   }
   // Paper drops and magnets snap on, once for each section.
-  for (const section of all('.prints, .lift')) {
+  for (const section of all('.prints, .lift, .results, .map, #about')) {
     const show = () => section.classList.remove('wait');
     section.classList.add('wait');
     stops.push(show, inView(section, show, { amount: 0.22, margin: '100000px 0px 0px 0px' }));
   }
-  all('dd').forEach(countUp);
   all('.phone').forEach(showSlider);
   if (stage) drops = dropCharacters(stage, 0.25);
-}
-
-function countUp(fact: HTMLElement) {
-  const [, before, value] = fact.textContent!.match(/^(.*CGPA )(\d\.\d\d)$/) ?? [];
-  if (!value) return;
-  const number = document.createElement('span');
-  number.textContent = value;
-  fact.replaceChildren(before, number);
-  stops.push(
-    inView(fact, () => {
-      const count = animate(0, Number(value), { duration: 1.1, ease: 'easeOut', onUpdate: (n) => (number.textContent = n.toFixed(2)) });
-      stops.push(() => {
-        count.stop();
-        number.textContent = value;
-      });
-    }),
-  );
 }
 
 // Moves the BuyBye slider once, until the visitor takes over.
@@ -214,34 +189,7 @@ function loops() {
     });
   }
 
-  all('.skills').forEach(slideSkills);
   if (stage) all('.glyph', stage).forEach(float);
-}
-
-function slideSkills(skills: HTMLElement) {
-  const list = skills.querySelector('ul')!;
-  // The list holds four copies, so a quarter of it is one full turn.
-  // The browser's own animation, because Motion 15 plays at the wrong rate after its speed is changed.
-  const line = list.animate(
-    { transform: ['translateX(0)', 'translateX(-25%)'] },
-    { duration: (list.scrollWidth / 4 / 54) * 1000, iterations: Infinity },
-  );
-  const events = new AbortController();
-  const { signal } = events;
-  let lastY = scrollY;
-  let settle: AnimationPlaybackControls | undefined;
-  stops.push(() => events.abort(), () => settle?.stop(), loop(skills, line));
-
-  addEventListener('scroll', () => {
-    const fast = 1 + Math.min(8, Math.abs(scrollY - lastY) * 0.1);
-    lastY = scrollY;
-    if (line.playState !== 'running' || fast < line.playbackRate) return;
-    settle?.stop();
-    // Changing the rate of a line that is about to start would hold it back.
-    settle = animate(fast, 1, { duration: 0.9, ease: 'easeOut', onUpdate: (speed) => line.pending || (line.playbackRate = speed) });
-  }, { passive: true, signal });
-  skills.addEventListener('mouseenter', () => line.pause(), { signal });
-  skills.addEventListener('mouseleave', () => line.play(), { signal });
 }
 
 function float(glyph: HTMLElement, i: number) {

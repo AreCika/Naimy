@@ -1,0 +1,114 @@
+---
+const groups = [
+  {
+    name: 'UI/UX design',
+    text: 'I work out the user flow first, then draw wireframes. The final screens and the style guide come after that.',
+    list: ['User flows', 'Wireframes', 'App screens in Figma', 'Style guides'],
+  },
+  {
+    name: 'Interactive development',
+    text: 'EnglishQuest is my final year project, an app that teaches English grammar and vocabulary to Year 4 to Year 6 pupils. In North Heritage AR, printed cards turn into 3D landmarks from northern Malaysia.',
+    list: ['Mobile apps in Flutter', 'Firebase', 'Augmented reality in Unity', 'Virtual reality in Unity'],
+  },
+  {
+    name: 'Motion and video',
+    text: 'I make kinetic typography, adverts and short films. The AniFood Industry project won the Best Video Award.',
+    list: ['Kinetic typography', 'Storyboards', 'Filming', 'Editing and sound'],
+  },
+  {
+    name: 'Print and branding',
+    text: "So far I've designed a magazine, a laptop box, a service menu, a catalogue, vouchers and banners.",
+    list: ['Magazine layout', 'Packaging and dielines', 'Menus and catalogues', '3D mockups'],
+  },
+];
+---
+<section id="skills" aria-labelledby="skills-heading">
+  <h2 class="heading" id="skills-heading">What I do</h2>
+  <div class="groups">
+    {groups.map(({ name, text, list }, i) => (
+      <details name="skills" open={!i}>
+        <summary>{name}</summary>
+        <div>
+          <p>{text}</p>
+          <ul>{list.map((item) => <li>{item}</li>)}</ul>
+        </div>
+      </details>
+    ))}
+  </div>
+</section>
+
+<style>
+  section {
+    padding: clamp(70px, 8vw, 120px) var(--spacing-gut);
+    text-shadow: 0 1px 1px #ffffff6b;
+  }
+  .groups {
+    margin-top: clamp(32px, 4vw, 60px);
+    border-bottom: 1px solid #0005;
+    interpolate-size: allow-keywords;
+  }
+  details {
+    border-top: 1px solid #0005;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 84px;
+    font-size: clamp(1.2rem, 2.6vw, 2.3rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "";
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin-left: 16px;
+    border: 3px solid;
+    border-radius: 50%;
+    transition: background 0.2s;
+  }
+  [open] summary::after {
+    border-color: var(--color-red);
+    background: var(--color-red);
+  }
+  details > div {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 40px;
+    padding: 4px 0 44px;
+  }
+  p {
+    max-width: 42ch;
+    font-size: 1.1875rem;
+  }
+  ul {
+    columns: 2;
+    column-gap: 32px;
+  }
+  li {
+    padding-bottom: 8px;
+    break-inside: avoid;
+  }
+  /* The rule in global.css that stops movement does not reach this part, so it only moves with motion on. */
+  :global(.motion) details::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 0.4s var(--ease-soft), content-visibility 0.4s allow-discrete;
+  }
+  :global(.motion) details[open]::details-content {
+    height: auto;
+  }
+  @media (max-width: 860px) {
+    details > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+</style>

@@ -12,7 +12,7 @@ import buntingFull from './assets/pg-bunting-l.webp';
 export const extras = [
   { id: 'lapupgrade', name: 'LapUpgrade', tag: 'Service menu', tile: 'Service menu for itgeeks.my', lift: 'A service menu for itgeeks.my.', cover: menu, full: menuFull },
   { id: 'laptukar', name: 'LapTukar', tag: 'Catalogue', tile: 'Laptop trade-in catalogue for itgeeks.my', lift: 'A laptop trade-in catalogue for itgeeks.my.', cover: catalogue, full: catalogueFull },
-  { id: 'cash-voucher', name: 'Cash Voucher', short: 'Vouchers', tag: 'Print', tile: 'RM30 and RM50 vouchers for itgeeks.my', lift: 'RM30 and RM50 vouchers for itgeeks.my.', cover: voucher, full: voucherFull },
+  { id: 'cash-voucher', name: 'Cash Voucher', short: 'Vouchers', tag: 'Print design', tile: 'RM30 and RM50 vouchers for itgeeks.my', lift: 'RM30 and RM50 vouchers for itgeeks.my.', cover: voucher, full: voucherFull },
   { id: 'bunting', name: 'Bunting', tag: 'Vertical banners', tile: 'LapCycle and AISJ vertical banners', lift: 'Vertical banners for LapCycle and AISJ.', cover: bunting, full: buntingFull },
 ];
 

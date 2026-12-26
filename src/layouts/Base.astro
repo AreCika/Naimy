@@ -27,6 +27,12 @@ const { title, description } = Astro.props;
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Naimy in chrome lettering beside a silver music player. I design apps, videos and print." />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Waits for the whole page, so the picture has its place before the transition starts. -->
+    <link rel="expect" href="#end" blocking="render" />
+    <!-- Here and not in global.css, so the browser knows it before the first paint. -->
+    <style is:inline>
+      @view-transition { navigation: auto; }
+    </style>
     <script is:inline>
       {
         const root = document.documentElement;
@@ -47,9 +53,27 @@ const { title, description } = Astro.props;
         }
         // The back button can restore a page from before a choice was made.
         addEventListener('pageshow', (e) => e.persisted && apply());
-        const skip = (e) => root.classList.contains('motion') || e.viewTransition?.skipTransition();
-        addEventListener('pageswap', skip);
-        addEventListener('pagereveal', skip);
+        // The picture in the lift grows into the cover of its case study, and goes back again.
+        const isCase = (url) => !!url && new URL(url).pathname.startsWith('/work/');
+        const isHome = (url) => !!url && new URL(url).pathname === '/';
+        const join = (e, from, to) => {
+          if (!e.viewTransition) return;
+          if (!root.classList.contains('motion')) return e.viewTransition.skipTransition();
+          if (!(isHome(from) && isCase(to)) && !(isCase(from) && isHome(to))) return;
+          root.classList.add('joined');
+          // Back at the lift, before the browser's own smooth scroll can start.
+          if (e.type === 'pagereveal' && isHome(to) && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+          const picture = document.querySelector('#work .reel, .case .sheet');
+          const box = picture?.getBoundingClientRect();
+          if (box && box.bottom > 0 && box.top < innerHeight) picture.style.viewTransitionName = 'project';
+          const done = () => {
+            picture?.style.removeProperty('view-transition-name');
+            if (e.type === 'pageswap' || isHome(to)) root.classList.remove('joined');
+          };
+          e.viewTransition.finished.then(done, done);
+        };
+        addEventListener('pageswap', (e) => join(e, location.href, e.activation?.entry.url));
+        addEventListener('pagereveal', (e) => join(e, window.navigation?.activation?.from?.url, location.href));
       }
     </script>
   </head>
@@ -62,7 +86,7 @@ const { title, description } = Astro.props;
         <slot />
       </div>
     </main>
-    <footer class="wrap">
+    <footer class="wrap" id="end">
       <span>© 2026 Naimy Faqihah</span>
       <div class="links">
         <a href="/playground/">Playground</a>

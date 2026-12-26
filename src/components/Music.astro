@@ -107,22 +107,14 @@
     card.classList.toggle('arriving', on);
     place();
   }
-  const remember = (closed: boolean) => {
-    try {
-      if (closed) sessionStorage.music = 'closed';
-      else delete sessionStorage.music;
-    } catch {}
-  };
   card.addEventListener('animationend', (e) => e.target === card && card.classList.remove('arriving'));
   find('.close').addEventListener('click', () => {
     stop();
     show(false);
-    remember(true);
     open.focus({ preventScroll: true });
   });
   open.addEventListener('click', () => {
     show(true);
-    remember(false);
     start();
   });
 
@@ -157,7 +149,7 @@
 
   // Steps aside where it would cover buttons, unless the visitor put it there.
   const busy = document.querySelectorAll('#work, #contact');
-  const buttons = document.querySelectorAll('.player .key, .floor, #contact :is(a, button), footer :is(a, button)');
+  const buttons = document.querySelectorAll('.player .key, .floor, #work .controls button, #contact :is(a, button), footer :is(a, button)');
   function place() {
     if (card.hidden) return;
     // The close button sticks out by 15px.
@@ -183,23 +175,22 @@
   addEventListener('resize', settle);
 
   // The keyboard can go into Spotify's player, where :focus-visible does not follow it. Firefox needs a moment to say so.
+  let byKey = false;
+  addEventListener('keydown', () => (byKey = true));
+  addEventListener('pointerdown', () => (byKey = false));
   addEventListener('blur', () => {
-    const byMouse = card.matches(':hover');
-    setTimeout(() => card.classList.toggle('reached', !byMouse && document.activeElement!.matches('.music iframe')));
+    const reached = byKey && !card.matches(':hover');
+    setTimeout(() => card.classList.toggle('reached', reached && document.activeElement!.matches('.music iframe')));
   });
   addEventListener('focus', () => card.classList.remove('reached'));
 
-  let closed = matchMedia('(max-width: 860px)').matches;
-  try {
-    closed ||= sessionStorage.music === 'closed';
-  } catch {}
-  show(!closed);
+  open.hidden = false;
 </script>
 
 <style>
   .music {
     position: fixed;
-    right: 24px;
+    left: 24px;
     bottom: 20px;
     z-index: 5;
     /* Spotify's small player needs 300px to show everything. */
@@ -212,12 +203,12 @@
     transition: transform 0.35s var(--ease-soft);
   }
   .arriving {
-    animation: pocket 0.9s 0.9s var(--ease-soft) both;
+    animation: pocket 0.8s var(--ease-soft) both;
   }
   @keyframes pocket {
     from {
       opacity: 0;
-      transform: translate(-20vw, -32vh) scale(0.4);
+      transform: translate(52vw, -32vh) scale(0.4);
     }
     30% {
       opacity: 1;
@@ -300,9 +291,15 @@
     right: -15px;
     top: -15px;
   }
+  /* On a short screen it sits beside "See my work", not over it. */
+  @media (min-width: 861px) and (max-height: 890px) {
+    .music {
+      left: calc(var(--spacing-gut) + 300px);
+    }
+  }
   @media (max-width: 860px) {
     .music {
-      right: 14px;
+      left: 14px;
       bottom: calc(14px + env(safe-area-inset-bottom));
     }
     .close {

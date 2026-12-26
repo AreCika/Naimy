@@ -93,8 +93,20 @@ import { floors } from '../floors';
     output.setAttribute('aria-live', on ? 'off' : 'polite');
   });
 
+  // Fetches the next page and its cover early, so the picture has something to grow into.
+  const warmed = new Set<string>();
+  async function warm() {
+    const { href } = entries[floor].querySelector('a')!;
+    if (warmed.has(href) || !new URL(href).pathname.startsWith('/work/')) return;
+    warmed.add(href);
+    const page = await fetch(href).then((answer) => answer.text()).catch(() => '');
+    const cover = new DOMParser().parseFromString(page, 'text/html').querySelector<HTMLImageElement>('.case .sheet img');
+    if (cover) Object.assign(new Image(), { sizes: cover.sizes, srcset: cover.srcset });
+  }
+
   function openDoors() {
     if (riding || !arrived) return;
+    warm();
     doors.classList.remove('shut');
     viewer.removeAttribute('data-wait');
     clock.update();
@@ -284,7 +296,9 @@ import { floors } from '../floors';
   .doors.fast i {
     transition-duration: 0.5s;
   }
-  :global(html:not(.motion)) .doors {
+  /* Coming back from a case study, the picture flies into an open lift. */
+  :global(html:not(.motion)) .doors,
+  :global(.joined) .doors {
     display: none;
   }
   .controls {

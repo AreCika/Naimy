@@ -1,13 +1,13 @@
 ---
 title: BuyBye
 order: 1
-summary: A supermarket self-checkout app. You scan items as you walk, then skip the queue.
-intro: A supermarket self-checkout app. You scan with your phone, pay in the app or at the cashier, and skip the queue.
+summary: A mobile self-checkout app for supermarkets. You scan items as you walk, then skip the queue.
+intro: A mobile self-checkout app for supermarkets. You scan with your phone, pay in the app or at the cashier, and skip the queue.
 tag: UI/UX design
 magnet: star
 lift:
-  - A supermarket self-checkout app. You scan items as you walk, then skip the queue.
-  - I did the user flow, wireframes, 17 screens, logo and style guide.
+  - A mobile self-checkout app for supermarkets. You scan items as you walk, then skip the queue.
+  - I did the user flow, wireframes, 17 high-fidelity screens, logo and style guide.
 pictures:
   - ../../assets/bb-shopping-f.webp
   - ../../assets/bb-signup-f.webp

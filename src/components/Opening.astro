@@ -18,15 +18,17 @@ interface Props {
       }
     }
   </script>
-  <h1 class="sr-only">Naimy Faqihah, interactive media student</h1>
+  <h1 class="sr-only">Naimy Faqihah, UI/UX design and interactive media student</h1>
   <Image class="lettering" src={lettering} alt="Naimy" widths={[720, 1080, 1440]} sizes="(max-width: 860px) min(480px, 100vw), 46vw" loading="eager" fetchpriority="high" />
   <div class="intro">
     <p class="headline">I design apps,<br />videos and print.</p>
-    <p>I'm a Computer Science (Interactive Media) student at Universiti Teknikal Malaysia Melaka (UTeM). I'm looking for a UI/UX and interactive media internship from 15 March to 27 August 2027.</p>
+    <p>I study Computer Science (Interactive Media) at Universiti Teknikal Malaysia Melaka (UTeM) and work in UI/UX design, motion graphics and graphic design. I'm open to internships from 15 March to 27 August 2027.</p>
   </div>
   <div class="actions"><a class="solid" href="#work">See my work</a><a class="plain" href="#about">About me</a></div>
-  <div class="player-place"><Player projects={Astro.props.projects} /></div>
-  <button type="button" class="plain" id="play-music" hidden>Play music</button>
+  <div class="player-place">
+    <Player projects={Astro.props.projects} />
+    <button type="button" class="plain" id="play-music" hidden>Play music</button>
+  </div>
 </section>
 
 <style>
@@ -69,13 +71,19 @@ interface Props {
     margin-top: 22px;
   }
   .player-place {
+    position: relative;
     grid-column: 2;
     grid-row: 1 / 6;
     align-self: center;
     margin: 20px -1vw -44px 0;
   }
+  /* On the metal between the earphone wires, under the player. */
   #play-music {
-    justify-self: start;
+    position: absolute;
+    left: 50%;
+    top: 84%;
+    translate: -50% 0;
+    white-space: nowrap;
   }
   :global(.entering) .lettering {
     mask: linear-gradient(100deg, #000 45%, transparent 60%) 0 0 / 260% 100%;
@@ -110,9 +118,6 @@ interface Props {
     }
     .player-place {
       margin: 14px 0 -20px;
-    }
-    #play-music {
-      justify-self: center;
     }
   }
 </style>

@@ -610,6 +610,35 @@ test.describe('motion switch', () => {
       await expect.poll(() => page.evaluate(() => (window as any).transition)).toBe(motion === 'on');
     });
   }
+
+  for (const width of [390, 1440]) {
+    test(`the picture grows into the case study and back into the open lift at ${width}px`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Other browsers may open the page without a transition');
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript(() => {
+        localStorage.setItem('motion', 'on');
+        addEventListener('pagereveal', async (e) => {
+          const { viewTransition } = e as any;
+          await viewTransition?.ready;
+          const parts = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement);
+          (window as any).joined = [parts.includes('::view-transition-group(project)'), getComputedStyle(document.querySelector('.case .sheet, #work .reel')!).opacity];
+        });
+      });
+      await page.goto('/#urban');
+      const doors = page.locator('.doors');
+      await expect(doors).not.toHaveClass(/shut/);
+      const joined = () => page.evaluate(() => (window as any).joined);
+      await page.locator('.entry:visible a').click();
+      await expect(page).toHaveURL('/work/urban/');
+      await expect.poll(joined).toEqual([true, '1']);
+      await page.getByRole('link', { name: 'All work' }).click();
+      await expect(page).toHaveURL('/#urban');
+      await expect.poll(joined).toEqual([true, '1']);
+      await expect(page.locator('.reel')).toBeInViewport({ ratio: 0.5 });
+      await expect(doors).not.toHaveClass(/shut/);
+      await expect(page.locator('html')).not.toHaveClass(/joined/);
+    });
+  }
 });
 
 test('every page has the same footer', async ({ page }) => {
@@ -639,7 +668,7 @@ test('all text shows without JavaScript, and the switches do not', async ({ brow
   await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toBeHidden();
   await page.getByText('Motion and video').click();
-  await expect(page.getByText('I make kinetic typography')).toBeVisible();
+  await expect(page.getByText('I make motion graphics')).toBeVisible();
   await context.close();
 });
 
@@ -1634,17 +1663,17 @@ test.describe('music card', () => {
   test('asks Spotify for nothing before a press, then shows its player and starts at 2:28', async ({ page }) => {
     const asked = await spotify(page);
     await page.goto('/', { waitUntil: 'networkidle' });
-    const { card, button, frame } = parts(page);
-    await arrived(page);
-    await expect(card).toContainText('Secret Door');
-    await expect(card).toContainText('Arctic Monkeys');
-    await expect(card.getByRole('button')).toHaveCount(3);
+    const { card, button, frame, open } = parts(page);
+    await expect(card).toBeHidden();
+    await expect(open).toBeVisible();
     await page.mouse.wheel(0, 900);
     await page.waitForTimeout(400);
     expect(asked).toEqual([]);
     await expect(frame).toHaveCount(0);
 
-    await button('Play music').click();
+    await open.click();
+    await expect(card).toContainText('Secret Door');
+    await expect(card).toContainText('Arctic Monkeys');
     await expect(frame).toBeVisible();
     await expect(frame).toHaveAttribute('title', 'Spotify player');
     await expect(frame).toHaveAttribute('allow', /autoplay.*encrypted-media/);
@@ -1652,6 +1681,7 @@ test.describe('music card', () => {
     await expect(button('Play music')).toBeHidden();
     await expect.poll(() => state(page)).toEqual({ position: 148_000, playing: true, loads: 1, alive: true });
     // Whole, and as wide as it needs to be.
+    await arrived(page);
     const [own, inner] = [(await card.boundingBox())!, (await frame.boundingBox())!];
     expect([inner.width, inner.height]).toEqual([300, 80]);
     expect(inner.y + inner.height).toBeLessThanOrEqual(own.y + own.height);
@@ -1662,7 +1692,7 @@ test.describe('music card', () => {
     test(`does not start again when the song ${how}, and the next press starts at 2:28`, async ({ page }) => {
       await spotify(page);
       await page.goto('/');
-      await parts(page).button('Play music').click();
+      await page.locator('#play-music').click();
       await expect.poll(() => state(page)).toMatchObject({ playing: true });
       await page.evaluate((how) => {
         const { spotify } = window as any;
@@ -1682,7 +1712,7 @@ test.describe('music card', () => {
   test('a short preview plays from its own start, without a jump', async ({ page }) => {
     await spotify(page, 29_713);
     await page.goto('/');
-    await parts(page).button('Play music').click();
+    await page.locator('#play-music').click();
     const whole = { position: 0, playing: true, loads: 2, alive: true };
     await expect.poll(() => state(page)).toEqual(whole);
     await page.evaluate(() => [1000, 15_000, 29_000].forEach((window as any).spotify.tell));
@@ -1696,7 +1726,7 @@ test.describe('music card', () => {
     await page.route(/iframe-api/, (route) => route.abort());
     await page.goto('/');
     const { button, frame, link } = parts(page);
-    await button('Play music').click();
+    await page.locator('#play-music').click();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', 'https://open.spotify.com/track/4dtP86vkhzwNXCFpCtizce');
     await expect(frame).toHaveCount(0);
@@ -1711,7 +1741,7 @@ test.describe('music card', () => {
     await spotify(page);
     await page.route(/iframe-api/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.goto('/');
-    await parts(page).button('Play music').click();
+    await page.locator('#play-music').click();
     await expect(parts(page).link).toBeVisible({ timeout: 13_000 });
   });
 
@@ -1719,7 +1749,7 @@ test.describe('music card', () => {
     await spotify(page);
     await page.goto('/');
     const { button, frame } = parts(page);
-    await button('Play music').click();
+    await page.locator('#play-music').click();
     await expect.poll(() => state(page)).toMatchObject({ playing: true });
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
     await expect(frame).toHaveCount(0);
@@ -1727,12 +1757,11 @@ test.describe('music card', () => {
     expect(await state(page)).toMatchObject({ playing: false, alive: false });
   });
 
-  test('closing stops the song and removes the player, and the card stays closed for the visit', async ({ page, browser }) => {
+  test('closing stops the song and removes the player, and the card is closed on every new page', async ({ page }) => {
     await spotify(page);
     await page.goto('/');
     const { card, button, frame, open } = parts(page);
-    await expect(open).toBeHidden();
-    await button('Play music').click();
+    await page.locator('#play-music').click();
     await expect.poll(() => state(page)).toMatchObject({ playing: true });
     await button('Close music player').click();
     await expect(card).toBeHidden();
@@ -1751,26 +1780,20 @@ test.describe('music card', () => {
     await expect(card).toBeFocused();
     await expect.poll(() => state(page)).toMatchObject({ position: 148_000, playing: true });
     await page.reload();
-    await expect(card).toBeVisible();
-    await expect(frame).toHaveCount(0);
-    await button('Close music player').click();
-
-    const visit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const fresh = await visit.newPage();
-    await fresh.goto('http://localhost:4321/');
-    await expect(fresh.locator('.music')).toBeVisible();
-    await visit.close();
+    await expect(card).toBeHidden();
+    await expect(open).toBeVisible();
   });
 
-  for (const width of [320, 390]) {
-    test(`starts closed on a ${width}px phone, with the button under the player, and fits when open`, async ({ page }) => {
+  for (const width of [320, 390, 861, 1024, 1366, 1440]) {
+    test(`starts closed at ${width}px, with the button under the player, and fits when open`, async ({ page }) => {
       await spotify(page);
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
       const { card, button, frame, open } = parts(page);
       await expect(card).toBeHidden();
-      const [player, own] = [(await page.locator('.player').boundingBox())!, (await open.boundingBox())!];
-      expect(own.y).toBeGreaterThan(player.y + player.height - 60);
+      const [player, own] = [(await page.locator('.player .key.play').boundingBox())!, (await open.boundingBox())!];
+      expect(own.y).toBeGreaterThan(player.y + player.height);
+      expect(Math.abs(own.x + own.width / 2 - player.x - player.width / 2)).toBeLessThan(6);
       expect(own.height).toBeGreaterThanOrEqual(44);
       await open.click();
       await arrived(page);
@@ -1788,7 +1811,9 @@ test.describe('music card', () => {
     await spotify(page);
     await page.goto('/');
     const { card, button } = parts(page);
+    await page.locator('#play-music').click();
     await arrived(page);
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
     const grip = button('Move the music player. Drag it, or use the arrow keys.');
     const box = async () => (await card.boundingBox())!;
     const inside = async () => {
@@ -1805,9 +1830,9 @@ test.describe('music card', () => {
       await page.mouse.up();
     };
     const start = await box();
-    await drag(-500, -300);
+    await drag(500, -300);
     const dragged = await box();
-    expect([dragged.x - start.x, dragged.y - start.y].map(Math.round)).toEqual([-500, -300]);
+    expect([dragged.x - start.x, dragged.y - start.y].map(Math.round)).toEqual([500, -300]);
     await page.mouse.move(700, 100);
     expect(await box()).toEqual(dragged);
 
@@ -1843,17 +1868,18 @@ test.describe('music card', () => {
     await spotify(page);
     await page.goto('/');
     const { card, button } = parts(page);
+    await page.locator('#play-music').click();
     await arrived(page);
-    await button('Play music').click();
     await expect(card.locator('iframe')).toBeVisible();
     // A press inside Spotify's player must not hold the card up either.
     await card.frameLocator('iframe').getByRole('button').click();
     await page.mouse.move(300, 300);
     const top = async () => (await card.boundingBox())!.y;
     const up = await top();
-    await page.locator('#contact').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    // The lift is in view, but not yet its own buttons at the bottom.
+    await page.locator('#work').evaluate((el) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 200, behavior: 'instant' }));
     await expect.poll(top).toBeGreaterThan(up + 80);
-    await page.mouse.move(1300, (await top()) + 10);
+    await page.mouse.move(200, (await top()) + 10);
     await expect.poll(top).toBeCloseTo(up, 0);
     await page.mouse.move(300, 300);
     await expect.poll(top).toBeGreaterThan(up + 80);
@@ -1869,7 +1895,7 @@ test.describe('music card', () => {
     await spotify(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await parts(page).button('Play music').click();
+    await page.locator('#play-music').click();
     await expect.poll(() => state(page)).toMatchObject({ position: 148_000, playing: true });
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
@@ -1882,8 +1908,7 @@ test.describe('music card', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
       // Playing, when the card is at its tallest.
-      if (width === 390) await page.locator('#play-music').click();
-      else await parts(page).button('Play music').click();
+      await page.locator('#play-music').click();
       await expect(parts(page).frame).toBeVisible();
       await page.mouse.move(5, 5);
       const covered = await page.evaluate(async () => {
@@ -1897,7 +1922,7 @@ test.describe('music card', () => {
           await frame();
           const cards = [...document.querySelectorAll('.music, .music .close')].map((el) => el.getBoundingClientRect()).filter((c) => c.top < innerHeight);
           if (cards[0]?.top < innerHeight - 100) shown++;
-          for (const el of document.querySelectorAll('.floor, .player .key, #contact :is(a, button), footer :is(a, button)')) {
+          for (const el of document.querySelectorAll('.floor, .player .key, #work .controls button, #contact :is(a, button), footer :is(a, button)')) {
             const b = el.getBoundingClientRect();
             if (b.top >= innerHeight || b.bottom <= 0) continue;
             if (cards.some((c) => c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top)) found.push(`${y} ${el.className} ${el.textContent}`);
@@ -1946,13 +1971,7 @@ test.describe('accessibility', () => {
       expect(await problems(page)).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(card).toBeHidden();
-      // Before play and after it. On a phone the card opens playing.
-      if (width === 390) await page.locator('#play-music').click();
-      else {
-        await expect(page.locator('.music')).toBeVisible();
-        expect(await problems(page)).toEqual([]);
-        await page.locator('.music .play').click();
-      }
+      await page.locator('#play-music').click();
       await expect(page.locator('.music iframe')).toBeVisible();
       expect(await problems(page)).toEqual([]);
     });

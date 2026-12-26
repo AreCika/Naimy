@@ -1,13 +1,13 @@
 ---
 title: Urban Modest Chic
 order: 2
-summary: An 8-page fashion magazine about modest streetwear. I did the photography, styling and layout.
-tag: Magazine
+summary: An 8-page fashion magazine about modest streetwear. I did the photography, styling and editorial layout.
+tag: Editorial design
 magnet: flower
 short: Urban
 lift:
   - An 8-page fashion magazine about modest streetwear.
-  - I did the photography, styling and layout.
+  - I did the photography, styling and editorial layout.
 pictures:
   - ../../assets/mg-cover.webp
   - ../../assets/mg-p1.webp

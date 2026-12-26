@@ -19,13 +19,24 @@
   --engraved: 0 1px 1px #ffffff6b;
 }
 
-/* Base.astro skips this when motion is off. */
-@view-transition {
-  navigation: auto;
-}
+/* Base.astro turns page transitions on, and skips them when motion is off. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.28s;
+  animation-duration: 0.4s;
+}
+/* The project's picture, on its way between the lift and the case study. */
+::view-transition-group(project) {
+  animation-duration: 0.65s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.1, 1);
+}
+::view-transition-image-pair(project) {
+  overflow: clip;
+}
+::view-transition-old(project),
+::view-transition-new(project) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @keyframes fade {
@@ -186,6 +197,15 @@
     --tilt: 0deg;
     width: 100%;
     padding: clamp(8px, 1vw, 14px);
+  }
+  .joined {
+    scroll-behavior: auto;
+  }
+  /* The cover just flew in from the lift, so it does not drop as well. */
+  .joined .case :is(.sheet, .magnet) {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none;
   }
   /* Paper drops into place when its section arrives. */
   .sheet,

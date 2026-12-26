@@ -1,13 +1,13 @@
 ---
 title: The Firebender
 order: 3
-summary: A 13-second video that introduces me. The words move with the music.
+summary: A 13-second kinetic typography video that introduces me. The words move with the music.
 intro: A 13-second kinetic typography video. It goes from my name to my hobbies, and the words move with the music.
-tag: Kinetic typography
+tag: Motion graphics
 magnet: heart
 short: Firebender
 lift:
-  - A 13-second video that introduces me. The words move with the music.
+  - A 13-second kinetic typography video that introduces me. The words move with the music.
   - It started as a wireframe and a storyboard, then became animated styleframes.
 pictures:
   - ../../assets/fb-title-p.webp

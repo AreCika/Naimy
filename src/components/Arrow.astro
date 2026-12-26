@@ -1,12 +1,12 @@
 ---
 interface Props {
+  disabled?: boolean;
   to: 'previous' | 'next';
   label: string;
-  class?: string;
 }
-const { to, label, class: className, ...rest } = Astro.props;
+const { to, label, ...rest } = Astro.props;
 ---
-<button type="button" class:list={['dome', 'arrow', to, className]} aria-label={label} {...rest}>
+<button type="button" class:list={['dome', 'arrow', to]} aria-label={label} {...rest}>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d={to === 'next' ? 'M7.5 4v16L19 12z' : 'M16.5 4v16L5 12z'} /></svg>
 </button>
 
@@ -14,13 +14,6 @@ const { to, label, class: className, ...rest } = Astro.props;
   .arrow {
     width: 64px;
     height: 64px;
-  }
-  svg {
-    width: 26px;
-    fill: #f3efe6;
-  }
-  .arrow:hover {
-    box-shadow: 0 0 0 2px #ffeec9, 0 0 14px 3px var(--color-glow);
   }
   .arrow:active {
     scale: 0.94;

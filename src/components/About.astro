@@ -21,7 +21,7 @@ const tools = [
     <p class="first">I study Computer Science (Interactive Media) at Universiti Teknikal Malaysia Melaka (UTeM). I mostly make apps, videos and print.</p>
     <p>In 2023 I was a marketing intern at itgeeks, where I made graphics and other digital content. The laptop box, service menu and vouchers on this page are for the same brand.</p>
     <p>At UTeM I was project director for LCXPO2025 Les' Copaque and secretary of the Sport Business Club. I was also media crew for the Esports Club.</p>
-    <h3>What I work with</h3>
+    <h3 class="label">What I work with</h3>
     <ul>
       {tools.map(([name, list]) => <li><strong>{name}.</strong> {list}.</li>)}
     </ul>
@@ -37,7 +37,7 @@ const tools = [
     gap: clamp(24px, 5vw, 90px);
     padding: clamp(60px, 6vw, 100px) var(--spacing-gut);
     overflow-x: clip;
-    text-shadow: 0 1px 1px #ffffff6b;
+    text-shadow: var(--engraved);
   }
   .sheet {
     --tilt: -2deg;
@@ -70,11 +70,6 @@ const tools = [
   }
   h3 {
     margin-top: 40px;
-    font-size: 1.1875rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.015em;
-    text-transform: uppercase;
   }
   li {
     padding-top: 12px;

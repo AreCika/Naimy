@@ -30,7 +30,7 @@ const prints = [
             <span class="clip">{pictures.map((picture, i) => <Slide picture={picture} sizes="170px" hidden={i > 0} />)}</span>
           </button>
           <div>
-            <h3>{name}</h3>
+            <h3 class="label">{name}</h3>
             <p>{text}</p>
           </div>
         </article>
@@ -59,14 +59,7 @@ const prints = [
     align-items: center;
     gap: clamp(24px, 5vw, 90px);
     padding: clamp(64px, 6vw, 90px) var(--spacing-gut) clamp(40px, 4vw, 60px);
-    text-shadow: 0 1px 1px #ffffff6b;
-  }
-  h3 {
-    font-size: 1.1875rem;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0.015em;
-    text-transform: uppercase;
+    text-shadow: var(--engraved);
   }
   .trio {
     display: grid;

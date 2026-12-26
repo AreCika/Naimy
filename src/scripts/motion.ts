@@ -1,11 +1,11 @@
 import { animate, inView, scroll, stagger, type AnimationPlaybackControls } from 'motion';
+import { motionOn } from './watch';
 
 const root = document.documentElement;
 const ease = [0.2, 0.9, 0.25, 1] as const;
 // Written as transform, not y, so the browser can run it while the page is still busy loading.
 const rise = ['translateY(130%)', 'translateY(0%)'];
 const all = <T extends HTMLElement>(selector: string, from: ParentNode = document) => [...from.querySelectorAll<T>(selector)];
-const isOn = () => root.classList.contains('motion');
 
 // What to undo or finish when motion is switched off.
 let stops: (() => void)[] = [];
@@ -232,7 +232,7 @@ function stop() {
 }
 
 function update() {
-  if (isOn() !== running) (isOn() ? start : stop)();
+  if (motionOn() !== running) (motionOn() ? start : stop)();
 }
 
 // Asks for layout first, so the fonts are already on their way. Letters are measured in the real font.

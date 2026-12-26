@@ -41,10 +41,9 @@ const glyphs = [
 
 <script>
   import { animate, type AnimationPlaybackControls } from 'motion';
+  import { motionOn } from '../scripts/watch';
 
   const stage = document.querySelector<HTMLElement>('.stage')!;
-  const root = document.documentElement;
-  const still = () => !root.classList.contains('motion');
   const arrows: Record<string, [number, number]> = {
     ArrowLeft: [-24, 0],
     ArrowRight: [24, 0],
@@ -97,7 +96,7 @@ const glyphs = [
     });
     el.addEventListener('lostpointercapture', (e) => {
       // Held still before letting go means placed, not thrown.
-      if (still() || e.timeStamp - movedAt > 60) stop();
+      if (!motionOn() || e.timeStamp - movedAt > 60) stop();
       else glide(performance.now());
     });
     el.addEventListener('keydown', (e) => {
@@ -115,13 +114,13 @@ const glyphs = [
       reset: () => {
         stop();
         const [fromX, fromY] = [x, y];
-        if (still()) moveTo(0, 0);
+        if (!motionOn()) moveTo(0, 0);
         else slide = animate(1, 0, { duration: 0.5, ease: [0.2, 0.9, 0.25, 1], onUpdate: (k) => moveTo(fromX * k, fromY * k) });
       },
     };
   });
 
-  new MutationObserver(() => still() && glyphs.forEach((glyph) => glyph.stop())).observe(root, { attributeFilter: ['class'] });
+  new MutationObserver(() => !motionOn() && glyphs.forEach((glyph) => glyph.stop())).observe(document.documentElement, { attributeFilter: ['class'] });
   new ResizeObserver(() => glyphs.forEach((glyph) => glyph.clamp())).observe(stage);
   document.querySelector('#reset')!.addEventListener('click', () => glyphs.forEach((glyph) => glyph.reset()));
 </script>

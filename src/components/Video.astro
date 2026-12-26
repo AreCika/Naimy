@@ -10,15 +10,15 @@ interface Props extends HTMLAttributes<'video'> {
 <video tabindex="-1" muted loop playsinline preload="none" loading="lazy" {...Astro.props}></video>
 
 <script>
-  const root = document.documentElement;
+  import { motionOn } from '../scripts/watch';
+
   const videos = document.querySelectorAll('video');
   const onScreen = new Set<Element>();
 
   function update() {
-    const motion = root.classList.contains('motion');
     videos.forEach((video) => {
       // The poster stays up if the browser refuses to play.
-      if (motion && onScreen.has(video) && !video.closest('[data-held]')) video.play().catch(() => {});
+      if (motionOn() && onScreen.has(video) && !video.closest('[data-held]')) video.play().catch(() => {});
       else video.pause();
     });
   }
@@ -27,5 +27,5 @@ interface Props extends HTMLAttributes<'video'> {
     update();
   });
   videos.forEach((video) => observer.observe(video));
-  new MutationObserver(update).observe(root, { subtree: true, attributeFilter: ['class', 'data-held'] });
+  new MutationObserver(update).observe(document.documentElement, { subtree: true, attributeFilter: ['class', 'data-held'] });
 </script>

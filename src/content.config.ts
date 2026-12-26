@@ -9,7 +9,9 @@ const projects = defineCollection({
       title: z.string(),
       order: z.number(),
       summary: z.string(),
-      intro: z.string(),
+      /** The first lines of the case study, where they differ from the summary. */
+      intro: z.string().optional(),
+      magnet: z.enum(['star', 'heart', 'flower', 'moon']),
       tag: z.string(),
       short: z.string().optional(),
       lift: z.array(z.string()),

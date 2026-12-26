@@ -15,6 +15,8 @@
   --font-pill: "Dosis Variable", var(--font-sans);
   --ease-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
   --spacing-gut: clamp(20px, 4vw, 64px);
+  /* Text pressed into the metal. */
+  --engraved: 0 1px 1px #ffffff6b;
 }
 
 /* Base.astro skips this when motion is off. */
@@ -133,6 +135,14 @@
     text-transform: uppercase;
     text-wrap: balance;
   }
+  /* A small heading, such as a project name. */
+  .label {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+  }
   /* The black button, and the underlined one beside it. */
   .solid,
   .plain {
@@ -162,7 +172,7 @@
     text-decoration: underline;
     text-underline-offset: 5px;
   }
-  /* A paper print. It drops into place when its section arrives. */
+  /* A paper print. */
   .sheet {
     position: relative;
     display: block;
@@ -170,7 +180,6 @@
     box-shadow: 0 1px 2px #0005, 0 12px 18px -8px #0007;
     rotate: var(--tilt, -1.4deg);
     transform-origin: 50% 0;
-    transition: transform 0.6s var(--later, 0s) var(--ease-soft), opacity 0.3s var(--later, 0s);
   }
   /* A wide picture printed on paper, hung straight. */
   .photo {
@@ -178,7 +187,13 @@
     width: 100%;
     padding: clamp(8px, 1vw, 14px);
   }
-  .wait .sheet {
+  /* Paper drops into place when its section arrives. */
+  .sheet,
+  .card,
+  .sleeve {
+    transition: transform 0.6s var(--later, 0s) var(--ease-soft), opacity 0.3s var(--later, 0s);
+  }
+  .wait :is(.sheet, .card, .sleeve) {
     opacity: 0;
     transform: translateY(-34px) rotate(5deg);
   }
@@ -233,6 +248,14 @@
     background: url("../assets/metal/dome.webp") center / 100% 100%;
     box-shadow: 0 1px 0 #fff8, 0 3px 7px #0006;
     transition: scale 0.12s, box-shadow 0.2s;
+  }
+  .dome svg {
+    width: 26px;
+    fill: #f3efe6;
+  }
+  .arrow:hover,
+  .next:hover .dome {
+    box-shadow: 0 0 0 2px #ffeec9, 0 0 14px 3px var(--color-glow);
   }
   /* A line that fills up over six seconds, run by watch.ts. */
   .track {

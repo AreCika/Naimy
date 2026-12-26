@@ -24,7 +24,10 @@ const pages = [
 
 <Section title="Pages">
   <div class="strip" tabindex="0" role="group" aria-label="Magazine pages">
-    {pages.map(({ src, alt }) => <Image src={src} alt={alt} />)}
+    {pages.map(({ src, alt }) => {
+      const shape = src.width / src.height;
+      return <Image src={src} alt={alt} widths={[src.width / 2, src.width]} sizes={`(max-width: 860px) min(${440 * shape}px, ${100 * shape}vw), ${39 * shape}vw`} />;
+    })}
   </div>
   <div class="controls">
     <Arrow to="previous" label="Previous page" />

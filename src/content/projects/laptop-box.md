@@ -2,8 +2,8 @@
 title: ITG Laptop Box
 order: 4
 summary: A laptop box for itgeeks.my. One version is black with gold circuits. The other is brown kraft with black ink.
-intro: A laptop box for itgeeks.my. One version is black with gold circuits. The other is brown kraft with black ink.
 tag: Packaging
+magnet: moon
 short: Laptop box
 lift:
   - A laptop box for itgeeks.my. One version is black with gold circuits. The other is brown kraft with black ink.

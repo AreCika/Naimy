@@ -29,7 +29,7 @@ const results = [
     align-items: center;
     gap: clamp(24px, 4vw, 70px);
     padding: clamp(50px, 5vw, 80px) var(--spacing-gut);
-    text-shadow: 0 1px 1px #ffffff6b;
+    text-shadow: var(--engraved);
   }
   h2 {
     font-size: clamp(2rem, 3.9vw, 3.6rem);
@@ -40,11 +40,6 @@ const results = [
   .sleeve {
     position: relative;
     width: min(520px, 40vw);
-    transition: transform 0.6s var(--ease-soft), opacity 0.3s;
-  }
-  .wait .sleeve {
-    opacity: 0;
-    transform: translateY(-34px) rotate(5deg);
   }
   .sleeve img {
     width: 100%;

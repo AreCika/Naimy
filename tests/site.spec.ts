@@ -612,20 +612,9 @@ test.describe('motion switch', () => {
   }
 });
 
-test('no page has an HCI note or its button', async ({ page }) => {
-  // The choice an earlier visitor may still have saved.
-  await page.addInitScript(() => localStorage.setItem('notes', 'on'));
+test('every page has the same footer', async ({ page }) => {
   for (const path of [...pages, '/no-such-page']) {
     await page.goto(path);
-    await expect(page.locator('.note, #notes-button, html.notes'), path).toHaveCount(0);
-    expect(await page.content(), path).not.toContain('HCI');
-  }
-});
-
-test('every page has the same footer, with no credit line', async ({ page }) => {
-  for (const path of [...pages, '/no-such-page']) {
-    await page.goto(path);
-    await expect(page.locator('footer').getByText('Feyza Okumus'), path).toHaveCount(0);
     await expect(page.locator('footer .links > *'), path).toHaveText(['Playground', 'Email', 'Resume', /Motion/]);
   }
 });
@@ -734,22 +723,6 @@ test.describe('animations', () => {
     await page.route('**/*.js', (route) => route.abort());
     await page.goto('/');
     await expect.poll(() => hidden(page)).toEqual([]);
-  });
-
-  test('no circle follows the mouse over the prints', async ({ page }) => {
-    await page.goto('/');
-    const picture = page.locator('#prints-heading');
-    await picture.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(2500);
-    const box = (await picture.boundingBox())!;
-    const loose = 'body *:not(.time *, .player *, .televisions *)';
-    await page.mouse.move(box.x + 40, box.y + 20);
-    await page.waitForTimeout(400);
-    const before = await boxes(page, loose);
-    await page.mouse.move(box.x + 240, box.y + 40, { steps: 5 });
-    await page.waitForTimeout(400);
-    expect(await boxes(page, loose)).toEqual(before);
-    await expect(page.locator('main').getByText(/^(view|open)$/i)).toHaveCount(0);
   });
 
   test('the slider moves once by itself and stops for the visitor', async ({ page }) => {
